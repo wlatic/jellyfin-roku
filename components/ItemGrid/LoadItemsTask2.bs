@@ -1,4 +1,5 @@
 import "pkg:/source/api/baserequest.bs"
+import "pkg:/source/api/seerr.bs"
 import "pkg:/source/api/Image.bs"
 import "pkg:/source/api/Items.bs"
 import "pkg:/source/api/sdk.bs"
@@ -544,10 +545,79 @@ sub loadItems()
     m.top.content = results
 end sub
 
+' exploreFocus: What this library's Explore explores, when chosen in Plezy (saved in the user's
+' Jellyfin display preferences, so every device shows the same): { kind, genres, anime } or invalid.
+function exploreFocus(libraryId as string) as dynamic
+    if not isValidAndNotEmpty(libraryId) then return invalid
+    req = APIRequest("/DisplayPreferences/plezy-library-rows", { userId: m.global.session.user.id, client: "plezy" })
+    if not isValid(req) then return invalid
+    resp = getJsonResponse(req)
+    if resp.code <> 200 then return invalid
+    saved = chainLookupReturn(resp.body, "CustomPrefs", {}).LookupCI("explore:" + libraryId)
+    if not isValidAndNotEmpty(saved) then return invalid
+    focus = ParseJson(saved)
+    if not isValid(focus) or type(focus) <> "roAssociativeArray" then return invalid
+    if focus.anime = true then return { kind: "tv", genres: [], anime: true }
+    if not isValidAndNotEmpty(focus.genres) then return invalid
+    return { kind: isStringEqual(focus.kind, "movie") ? "movie" : "tv", genres: focus.genres, anime: false }
+end function
+
+' loadFocusedExploreItems: Explore for a library with a chosen focus (Sleep → documentaries, an
+' anime library → anime): TMDB titles through Seerr that are not in the library. Invalid when
+' the library has no focus or Seerr is not reachable, so the usual Discover list shows instead.
+function loadFocusedExploreItems() as dynamic
+    focus = exploreFocus(chainLookupReturn(m.top.passToItem, "libraryID", ""))
+    if not isValid(focus) then return invalid
+    path = focus.kind = "movie" ? "/discover/movies" : "/discover/tv"
+    queries = []
+    if focus.anime
+        queries.push("genre=16&language=ja")
+    else
+        for each genre in focus.genres
+            queries.push("genre=" + genre.toStr())
+        end for
+    end if
+
+    results = []
+    seen = {}
+    reached = false
+    for page = 1 to 3
+        for each query in queries
+            data = seerrRequest("GET", path + "?page=" + page.toStr() + "&" + query)
+            if isChainValid(data, "results")
+                reached = true
+                for each title in data.results
+                    status = chainLookupReturn(title, "mediaInfo.status", 0)
+                    id = title.LookupCI("id")
+                    if status = 4 or status = 5 or not isValid(id) then continue for
+                    key = id.toStr()
+                    if seen.DoesExist(key) then continue for
+                    seen[key] = true
+                    mediaType = title.LookupCI("mediaType") ?? focus.kind
+                    name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""
+                    tmp = CreateObject("roSGNode", "MovieData")
+                    tmp.json = { id: "seerr-" + mediaType + "-" + key, name: name, UserData: { Played: false, IsFavorite: false } }
+                    tmp.id = "seerr-" + mediaType + "-" + key
+                    tmp.title = name
+                    tmp.Type = "SeerrTitle"
+                    poster = title.LookupCI("posterPath")
+                    if isValidAndNotEmpty(poster) then tmp.posterUrl = "https://image.tmdb.org/t/p/w300" + poster
+                    results.push(tmp)
+                end for
+            end if
+        end for
+    end for
+    if not reached then return invalid
+    m.top.totalRecordCount = results.count()
+    return results
+end function
+
 ' loadExploreItems: Titles this library does not have yet, from the Home Screen Sections
 ' plugin's Discover list for its kind (itemId: DiscoverMovies or DiscoverTV). Selecting one
 ' offers Download (see onSelectedItemEvent).
 function loadExploreItems() as object
+    focused = loadFocusedExploreItems()
+    if isValid(focused) then return focused
     results = []
     req = APIRequest("/HomeScreen/Section/" + m.top.itemId, { UserId: m.global.session.user.id })
     if not isValid(req) then return results
