@@ -212,6 +212,10 @@ sub onJumpToEvent(msg)
             return
         end if
 
+        ' Leaving the What's next page for the chosen title.
+        if isValid(currentView) and currentView.isSubType("WhatsNextScene")
+            m.global.sceneManager.callFunc("popScene")
+        end if
         openPlaybackSelectedItem(selectedItem)
 
         return
@@ -301,6 +305,18 @@ sub openPlaybackSelectedItem(selectedItem as object)
     selectedItemType = selectedItem.LookupCI("type")
     if not isValidAndNotEmpty(selectedItemType) then return
     selectedItemType = LCase(selectedItemType)
+
+    ' From What's next: a film plays straight away (Watch now).
+    if isStringEqual(selectedItemType, ItemType.MOVIE) and selectedItem.LookupCI("play") = true
+        node = CreateObject("roSGNode", "MovieData")
+        node.json = selectedItem.json
+        node.id = selectedItem.id
+        m.global.queueManager.callFunc("clear")
+        m.global.queueManager.callFunc("resetShuffle")
+        quickplay.video(node)
+        m.global.queueManager.callFunc("playQueue")
+        return
+    end if
 
     if inArray([ItemType.MOVIE, ItemType.EPISODE, ItemType.RECORDING], selectedItemType)
         CreateMovieDetailsGroup(selectedItem)

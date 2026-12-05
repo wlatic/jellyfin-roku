@@ -1,0 +1,126 @@
+import "pkg:/source/api/Image.bs"
+import "pkg:/source/enums/ColorPalette.bs"
+import "pkg:/source/enums/ImageType.bs"
+import "pkg:/source/enums/KeyCode.bs"
+import "pkg:/source/enums/TaskControl.bs"
+import "pkg:/source/utils/misc.bs"
+
+' What's next: library titles like the one just watched, over the end credits or after it.
+' Selecting a film plays it; a show opens its page. Back closes (the credits keep playing).
+sub init()
+    m.heading = m.top.findNode("heading")
+    m.itemTitle = m.top.findNode("itemTitle")
+    m.itemYear = m.top.findNode("itemYear")
+    m.itemOverview = m.top.findNode("itemOverview")
+    m.emptyText = m.top.findNode("emptyText")
+    m.hint = m.top.findNode("hint")
+    m.list = m.top.findNode("suggestionList")
+    m.list.focusBitmapBlendColor = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
+    m.list.observeField("rowItemFocused", "onItemFocused")
+    m.list.observeField("rowItemSelected", "onItemSelected")
+    m.heading.text = tr("Watch now — in your library")
+    m.hint.text = tr("OK to watch · Back to keep watching the credits")
+end sub
+
+sub showFor(itemId as string)
+    m.top.visible = true
+    m.items = []
+    m.itemTitle.text = tr("Finding something to watch next…")
+    m.itemYear.text = ""
+    m.itemOverview.text = ""
+    m.emptyText.visible = false
+    m.list.content = CreateObject("roSGNode", "ContentNode")
+    m.list.setFocus(true)
+
+    if isValid(m.task)
+        m.task.unobserveField("content")
+        m.task.control = TaskControl.STOP
+    end if
+    m.task = CreateObject("roSGNode", "WhatsNextTask")
+    m.task.itemId = itemId
+    m.task.observeField("content", "onSuggestionsLoaded")
+    m.task.control = TaskControl.RUN
+end sub
+
+sub onSuggestionsLoaded()
+    m.items = m.task.content
+    content = CreateObject("roSGNode", "ContentNode")
+    row = content.createChild("ContentNode")
+    for each item in m.items
+        node = row.createChild("ExtrasData")
+        node.id = item.Id
+        node.labelText = item.Name
+        node.subTitle = isValid(item.ProductionYear) ? item.ProductionYear.toStr() : ""
+        node.posterURL = ItemImageURL(item, ImageType.PRIMARY, imageSizes.DETAIL_ROW)
+        node.json = item
+        node.Type = item.Type
+    end for
+    m.list.content = content
+
+    if m.items.count() = 0
+        m.itemTitle.text = ""
+        m.emptyText.text = tr("Nothing like this in your library yet.")
+        m.emptyText.visible = true
+        return
+    end if
+    showDetails(0)
+    m.list.setFocus(true)
+end sub
+
+sub onItemFocused()
+    focused = m.list.rowItemFocused
+    if isValid(focused) and focused.count() = 2 then showDetails(focused[1])
+end sub
+
+sub showDetails(index as integer)
+    if index < 0 or index >= m.items.count() then return
+    item = m.items[index]
+    m.itemTitle.text = item.Name ?? ""
+    m.itemYear.text = isValid(item.ProductionYear) ? item.ProductionYear.toStr() : ""
+    m.itemOverview.text = item.Overview ?? ""
+end sub
+
+sub onItemSelected()
+    selected = m.list.rowItemSelected
+    if not isValid(selected) or selected.count() <> 2 then return
+    item = m.items[selected[1]]
+    if not isValid(item) then return
+    ' Films play straight away (Watch now); shows open their page.
+    m.global.jumpTo = {
+        selectiontype: "playbackSelectedItem",
+        selectedItem: {
+            id: item.Id,
+            type: item.Type,
+            json: item,
+            play: isStringEqual(item.Type, "Movie")
+        }
+    }
+end sub
+
+sub hidePopup()
+    if isValid(m.task)
+        m.task.unobserveField("content")
+        m.task.control = TaskControl.STOP
+    end if
+    m.list.setFocus(false)
+    m.top.visible = false
+    m.top.closed = true
+end sub
+
+function handleKey(key as string) as boolean
+    if key = KeyCode.BACK
+        hidePopup()
+        return true
+    end if
+    return false
+end function
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    return handleKey(key)
+end function
+
+sub setHint(text as string)
+    m.hint.text = text
+end sub
+

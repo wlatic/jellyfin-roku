@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="WhatsNextPopup" extends="Group" initialFocus="suggestionList">
+  <children>
+    <Rectangle id="wash" color="0x000000CC" width="1920" height="1080" />
+    <Text id="heading" translation="[103, 90]" font="font:MediumBoldSystemFont" color="#aaaaaa" />
+    <Text id="itemTitle" translation="[103, 140]" width="1300" font="font:LargeBoldSystemFont" />
+    <Text id="itemYear" translation="[103, 215]" font="font:SmallSystemFont" color="#aaaaaa" />
+    <Text id="itemOverview" translation="[103, 265]" width="1100" height="150" wrap="true" maxLines="3" ellipsisText="..." font="font:SmallestSystemFont" />
+    <Text id="emptyText" translation="[103, 560]" width="1600" font="font:MediumSystemFont" visible="false" />
+    <RowList
+      id="suggestionList"
+      translation="[103, 470]"
+      itemComponentName="PlaybackCastItem"
+      itemSize="[1710, 420]"
+      itemSpacing="[0, 0]"
+      numRows="1"
+      rowFocusAnimationStyle="fixedFocusWrap"
+      rowItemSize="[[234, 376]]"
+      rowItemSpacing="[[40, 0]]"
+      showRowCounter="false"
+      showRowLabel="false" />
+    <Text id="hint" translation="[103, 960]" font="font:SmallestSystemFont" color="#aaaaaa" />
+  </children>
+  <interface>
+    <field id="itemId" type="string" />
+    <field id="closed" type="boolean" alwaysNotify="true" />
+    <function name="showFor" />
+    <function name="hidePopup" />
+    <function name="handleKey" />
+    <function name="setHint" />
+  </interface>
+</component>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="WhatsNextScene" extends="JFScreen">
+  <children>
+    <Rectangle color="0x000000FF" width="1920" height="1080" />
+    <Text id="finished" translation="[103, 40]" font="font:SmallBoldSystemFont" color="#aaaaaa" />
+    <WhatsNextPopup id="popup" visible="false" />
+  </children>
+  <interface>
+    <field id="itemId" type="string" onChange="onItemIdChanged" />
+    <field id="finishedTitle" type="string" onChange="onFinishedTitleChanged" />
+  </interface>
+</component>

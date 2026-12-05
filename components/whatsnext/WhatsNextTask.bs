@@ -1,0 +1,41 @@
+import "pkg:/source/api/baserequest.bs"
+import "pkg:/source/api/Image.bs"
+import "pkg:/source/enums/ImageType.bs"
+import "pkg:/source/utils/misc.bs"
+
+sub init()
+    m.top.functionName = "loadSuggestions"
+end sub
+
+' loadSuggestions: Library titles like the one just watched (Jellyfin's Similar), unwatched first.
+' Titles not in the library come with the Seerr sign-in (a later step).
+sub loadSuggestions()
+    results = []
+    req = APIRequest("/Items/" + m.top.itemId + "/Similar", {
+        userId: m.global.session.user.id,
+        limit: 24,
+        fields: "Overview,ProductionYear",
+        enableImageTypes: "Primary,Backdrop,Thumb",
+        imageTypeLimit: 1
+    })
+    if isValid(req)
+        resp = getJsonResponse(req)
+        if resp.code = 200 and isChainValid(resp.body, "Items")
+            unwatched = []
+            watched = []
+            for each item in resp.body.Items
+                if chainLookupReturn(item, "UserData.Played", false)
+                    watched.push(item)
+                else
+                    unwatched.push(item)
+                end if
+            end for
+            for each item in [unwatched, watched]
+                for each title in item
+                    results.push(title)
+                end for
+            end for
+        end if
+    end if
+    m.top.content = results
+end sub

@@ -87,6 +87,9 @@ sub init()
     m.osd.isRecording = false
     m.osd.recordingOffset = 0
     m.castPopup = m.top.findNode("castPopup")
+    m.whatsNextPopup = m.top.findNode("whatsNextPopup")
+    m.whatsNextPopup.observeField("closed", "onWhatsNextClosed")
+    m.whatsNextMode = false
     m.clock = m.osd.findNode("clock")
     if isValid(m.clock)
         m.clockTimer = m.clock.findNode("currentTimeTimer")
@@ -1243,6 +1246,22 @@ sub displaySegmentSkipButton(segmentType as string, endticks as double)
     end if
 
     if m.castPopup.visible then return
+    if m.whatsNextPopup.visible then return
+
+    ' End credits of a film, or of a show's last episode: a What's next button instead of
+    ' Skip, once two minutes are left (credits markers can start during the last scene).
+    if isStringEqual(segmentType, MediaSegmentType.OUTRO) and whatsNextEligible()
+        m.top.whatsNextFor = whatsNextItemId()
+        remaining = m.osd.progressDuration - m.top.position
+        if remaining > 120 then return
+        if isStringEqual(m.skipSegmentButton.text, tr("What's next")) then return
+        m.whatsNextMode = true
+        m.skipSegmentButton.visible = true
+        m.skipSegmentButton.text = tr("What's next")
+        if not m.osd.visible then setSkipSegmentButtonFocus()
+        return
+    end if
+    m.whatsNextMode = false
 
     ' Check if button is already showing
     if isStringEqual(m.skipSegmentButton.text, tr(`Skip ${segmentType}`)) then return
@@ -1396,6 +1415,9 @@ end sub
 
 ' When Video Player state changes
 sub onPositionChanged()
+    ' Near the end, keep the What's next target current (used when playback finishes).
+    if m.osd.progressDuration > 0 and m.top.position > m.osd.progressDuration - 300 then refreshWhatsNextTarget()
+
     if not m.playbackTestComplete
         if m.attemptDirectPlaySetting
             if not m.isTranscoded
@@ -2006,6 +2028,11 @@ sub changeSubtitleTimeOffset(offsetAmount as integer)
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    if m.whatsNextPopup.visible
+        if press then m.whatsNextPopup.callFunc("handleKey", key)
+        return true
+    end if
+
     if m.castPopup.visible
         if press and m.castPopup.callFunc("handleKey", key)
             if not m.castPopup.visible then m.top.setFocus(true)
@@ -2153,6 +2180,13 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if m.skipSegmentButton.focus
         ' If user clicks OK while focused on skip segment button, skip the segment
         if key = KeyCode.OK
+            if m.whatsNextMode
+                hideSegmentSkipButton()
+                m.skipSegmentButton.setFocus(false)
+                m.skipSegmentButton.focus = false
+                m.whatsNextPopup.callFunc("showFor", whatsNextItemId())
+                return true
+            end if
             skipCurrentSegment()
             hideSegmentSkipButton()
             return true
@@ -2709,3 +2743,38 @@ sub onVoiceCommand()
         return
     end if
 end sub
+
+' whatsNextEligible: Nothing plays after this item: a film (or other video) at the end of the
+' queue, or an episode with no next episode.
+' refreshWhatsNextTarget: Kept current while playing so the end of playback knows whether to
+' open the What's next page (with or without a credits marker).
+sub refreshWhatsNextTarget()
+    if whatsNextEligible()
+        m.top.whatsNextFor = whatsNextItemId()
+        m.top.whatsNextTitle = m.top.content.title ?? ""
+        if m.top.content.contenttype = 4 and isValidAndNotEmpty(m.top.content.SeriesName) then m.top.whatsNextTitle = m.top.content.SeriesName
+    else
+        m.top.whatsNextFor = ""
+    end if
+end sub
+
+function whatsNextEligible() as boolean
+    if m.top.content.live then return false
+    if m.global.queueManager.callFunc("getPosition") < m.global.queueManager.callFunc("getCount") - 1 then return false
+    if m.top.content.contenttype = 4
+        return m.checkedForNextEpisode and m.nextupbuttonseconds = 0
+    end if
+    return true
+end function
+
+' whatsNextItemId: What the suggestions are like: the show for an episode, else the item itself.
+function whatsNextItemId() as string
+    if m.top.content.contenttype = 4 and isValidAndNotEmpty(m.top.showID) then return m.top.showID
+    return m.top.id
+end function
+
+sub onWhatsNextClosed()
+    ' Back from the suggestions: the credits keep playing.
+    m.top.setFocus(true)
+end sub
+

@@ -1,0 +1,27 @@
+import "pkg:/source/utils/misc.bs"
+
+' The What's next page after a film or a show's last episode ends: the same suggestions as the
+' end-credits card. Back closes it.
+sub init()
+    m.popup = m.top.findNode("popup")
+    m.popup.observeField("closed", "onClosed")
+    m.finished = m.top.findNode("finished")
+end sub
+
+sub onItemIdChanged()
+    m.popup.callFunc("showFor", m.top.itemId)
+    m.popup.callFunc("setHint", tr("OK to watch · Back to close"))
+end sub
+
+sub onFinishedTitleChanged()
+    m.finished.text = tr("You finished") + " " + m.top.finishedTitle
+end sub
+
+sub OnScreenShown()
+    m.popup.setFocus(true)
+    m.popup.findNode("suggestionList").setFocus(true)
+end sub
+
+sub onClosed()
+    m.global.sceneManager.callFunc("popScene")
+end sub
