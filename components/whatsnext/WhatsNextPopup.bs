@@ -5,8 +5,9 @@ import "pkg:/source/enums/KeyCode.bs"
 import "pkg:/source/enums/TaskControl.bs"
 import "pkg:/source/utils/misc.bs"
 
-' What's next: library titles like the one just watched, over the end credits or after it.
-' Selecting a film plays it; a show opens its page. Back closes (the credits keep playing).
+' What's next: library titles like the one just watched, over the end credits or after it, then
+' TMDB titles not in the library (Download). Selecting a film plays it; a show opens its page; a
+' Download title asks once, then a second OK requests it (the credits keep playing). Back closes.
 sub init()
     m.heading = m.top.findNode("heading")
     m.itemTitle = m.top.findNode("itemTitle")
@@ -18,13 +19,16 @@ sub init()
     m.list.focusBitmapBlendColor = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
     m.list.observeField("rowItemFocused", "onItemFocused")
     m.list.observeField("rowItemSelected", "onItemSelected")
+    m.defaultHint = tr("OK to watch · Back to keep watching the credits")
     m.heading.text = tr("Watch now — in your library")
-    m.hint.text = tr("OK to watch · Back to keep watching the credits")
+    m.hint.text = m.defaultHint
+    m.pendingIndex = -1
 end sub
 
 sub showFor(itemId as string)
     m.top.visible = true
     m.items = []
+    m.pendingIndex = -1
     m.itemTitle.text = tr("Finding something to watch next…")
     m.itemYear.text = ""
     m.itemOverview.text = ""
@@ -44,14 +48,20 @@ end sub
 
 sub onSuggestionsLoaded()
     m.items = m.task.content
+    m.task.unobserveField("content")
     content = CreateObject("roSGNode", "ContentNode")
     row = content.createChild("ContentNode")
     for each item in m.items
         node = row.createChild("ExtrasData")
         node.id = item.Id
         node.labelText = item.Name
-        node.subTitle = isValid(item.ProductionYear) ? item.ProductionYear.toStr() : ""
-        node.posterURL = ItemImageURL(item, ImageType.PRIMARY, imageSizes.DETAIL_ROW)
+        if isDownload(item)
+            node.subTitle = (item.Requested = true) ? tr("Requested") : tr("Download")
+            node.posterURL = item.PosterUrl
+        else
+            node.subTitle = isValid(item.ProductionYear) ? item.ProductionYear.toStr() : ""
+            node.posterURL = ItemImageURL(item, ImageType.PRIMARY, imageSizes.DETAIL_ROW)
+        end if
         node.json = item
         node.Type = item.Type
     end for
@@ -59,7 +69,7 @@ sub onSuggestionsLoaded()
 
     if m.items.count() = 0
         m.itemTitle.text = ""
-        m.emptyText.text = tr("Nothing like this in your library yet.")
+        m.emptyText.text = tr("Nothing like this found yet.")
         m.emptyText.visible = true
         return
     end if
@@ -75,6 +85,15 @@ end sub
 sub showDetails(index as integer)
     if index < 0 or index >= m.items.count() then return
     item = m.items[index]
+    if index <> m.pendingIndex
+        m.pendingIndex = -1
+        m.hint.text = m.defaultHint
+    end if
+    if isDownload(item)
+        m.heading.text = tr("Download — not in your library")
+    else
+        m.heading.text = tr("Watch now — in your library")
+    end if
     m.itemTitle.text = item.Name ?? ""
     m.itemYear.text = isValid(item.ProductionYear) ? item.ProductionYear.toStr() : ""
     m.itemOverview.text = item.Overview ?? ""
@@ -85,6 +104,10 @@ sub onItemSelected()
     if not isValid(selected) or selected.count() <> 2 then return
     item = m.items[selected[1]]
     if not isValid(item) then return
+    if isDownload(item)
+        selectDownload(selected[1], item)
+        return
+    end if
     ' Films play straight away (Watch now); shows open their page.
     m.global.jumpTo = {
         selectiontype: "playbackSelectedItem",
@@ -97,11 +120,56 @@ sub onItemSelected()
     }
 end sub
 
+function isDownload(item as object) as boolean
+    return isStringEqual(item.Type, "SeerrTitle")
+end function
+
+' A Download title: the first OK says what will happen, the second requests it.
+sub selectDownload(index as integer, item as object)
+    if item.Requested = true
+        m.hint.text = item.Name + " " + tr("is already waiting to download.")
+        return
+    end if
+    if m.pendingIndex <> index
+        m.pendingIndex = index
+        m.hint.text = tr("Not in your library. OK again to download it (it will not play until it arrives) · Back to cancel")
+        return
+    end if
+    m.pendingIndex = -1
+    parts = item.Id.split("-")
+    if parts.count() <> 3 then return
+    m.hint.text = tr("Requesting…")
+    if isValid(m.requestTask) then m.requestTask.unobserveField("requestResult")
+    m.requestTask = CreateObject("roSGNode", "WhatsNextTask")
+    m.requestTask.mode = "request"
+    m.requestTask.request = { mediaType: parts[1], tmdbId: Val(parts[2]), index: index }
+    m.requestTask.observeField("requestResult", "onRequestDone")
+    m.requestTask.control = TaskControl.RUN
+end sub
+
+sub onRequestDone()
+    result = m.requestTask.requestResult
+    m.requestTask.unobserveField("requestResult")
+    index = result.index
+    if index = invalid or index < 0 or index >= m.items.count() then return
+    item = m.items[index]
+    if result.ok = true
+        item.Requested = true
+        m.items[index] = item
+        row = m.list.content.getChild(0)
+        if isValid(row) and isValid(row.getChild(index)) then row.getChild(index).subTitle = tr("Requested")
+        m.hint.text = item.Name + " " + tr("is waiting to download.")
+    else
+        m.hint.text = tr("The server could not pass the request to Seerr.")
+    end if
+end sub
+
 sub hidePopup()
     if isValid(m.task)
         m.task.unobserveField("content")
         m.task.control = TaskControl.STOP
     end if
+    m.pendingIndex = -1
     m.list.setFocus(false)
     m.top.visible = false
     m.top.closed = true
@@ -109,6 +177,11 @@ end sub
 
 function handleKey(key as string) as boolean
     if key = KeyCode.BACK
+        if m.pendingIndex >= 0
+            m.pendingIndex = -1
+            m.hint.text = m.defaultHint
+            return true
+        end if
         hidePopup()
         return true
     end if
@@ -121,6 +194,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
 end function
 
 sub setHint(text as string)
+    m.defaultHint = text
     m.hint.text = text
 end sub
 

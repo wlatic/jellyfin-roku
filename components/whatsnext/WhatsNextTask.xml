@@ -2,6 +2,10 @@
 <component name="WhatsNextTask" extends="Task">
   <interface>
     <field id="itemId" type="string" />
+    <!-- "suggest" (default) or "request" (download one Download suggestion) -->
+    <field id="mode" type="string" value="suggest" />
+    <field id="request" type="assocarray" />
     <field id="content" type="array" />
+    <field id="requestResult" type="assocarray" />
   </interface>
 </component>

@@ -1,23 +1,53 @@
 import "pkg:/source/api/baserequest.bs"
+import "pkg:/source/api/seerr.bs"
 import "pkg:/source/api/Image.bs"
 import "pkg:/source/enums/ImageType.bs"
 import "pkg:/source/utils/misc.bs"
 
 sub init()
-    m.top.functionName = "loadSuggestions"
+    m.top.functionName = "runTask"
+end sub
+
+sub runTask()
+    if isStringEqual(m.top.mode, "request")
+        requestDownload()
+    else
+        loadSuggestions()
+    end if
+end sub
+
+' requestDownload: asks for a Download suggestion through the server (Home Screen Sections passes
+' the request to Seerr on this user's behalf).
+sub requestDownload()
+    params = m.top.request
+    req = APIRequest("/HomeScreen/DiscoverRequest")
+    ok = false
+    if isValid(req) and isValid(params)
+        result = postJson(req, FormatJson({ UserId: m.global.session.user.id, MediaType: params.mediaType, MediaId: params.tmdbId }))
+        ok = isValid(result) and isValid(result.LookupCI("id"))
+    end if
+    m.top.requestResult = { ok: ok, index: chainLookupReturn(params, "index", -1) }
 end sub
 
 ' loadSuggestions: Library titles like the one just watched (Jellyfin's Similar), unwatched first.
-' Titles not in the library come with the Seerr sign-in (a later step).
+' Then TMDB's recommendations that are not in the library (through Seerr), marked Download.
 sub loadSuggestions()
     results = []
+    tmdb = invalid
+    kind = "movie"
     req = APIRequest("/Items/" + m.top.itemId + "/Similar", {
         userId: m.global.session.user.id,
-        limit: 24,
+        limit: 12,
         fields: "Overview,ProductionYear",
         enableImageTypes: "Primary,Backdrop,Thumb",
         imageTypeLimit: 1
     })
+    itemReq = APIRequest("/Users/" + m.global.session.user.id + "/Items/" + m.top.itemId)
+    if isValid(itemReq)
+        item = getJsonResponse(itemReq).body
+        tmdb = chainLookupReturn(item, "ProviderIds.Tmdb", invalid)
+        if isStringEqual(chainLookupReturn(item, "Type", ""), "Series") then kind = "tv"
+    end if
     if isValid(req)
         resp = getJsonResponse(req)
         if resp.code = 200 and isChainValid(resp.body, "Items")
@@ -37,5 +67,32 @@ sub loadSuggestions()
             end for
         end if
     end if
+    for each title in seerrDownloads(tmdb, kind, 8)
+        results.push(title)
+    end for
     m.top.content = results
 end sub
+
+function seerrDownloads(tmdb as dynamic, kind as string, limit as integer) as object
+    results = []
+    if not isValidAndNotEmpty(tmdb) then return results
+    data = seerrRequest("GET", "/" + kind + "/" + tmdb + "/recommendations?page=1")
+    if not isChainValid(data, "results") then return results
+    for each title in data.results
+        if results.count() >= limit then exit for
+        status = chainLookupReturn(title, "mediaInfo.status", 0)
+        if status = 4 or status = 5 or not isValid(title.LookupCI("id")) then continue for
+        date = title.LookupCI("releaseDate") ?? title.LookupCI("firstAirDate") ?? ""
+        poster = title.LookupCI("posterPath")
+        results.push({
+            Id: "seerr-" + (title.LookupCI("mediaType") ?? kind) + "-" + title.LookupCI("id").toStr(),
+            Name: title.LookupCI("title") ?? title.LookupCI("name") ?? "",
+            ProductionYear: Len(date) >= 4 ? Val(Left(date, 4)) : invalid,
+            Overview: title.LookupCI("overview") ?? "",
+            Type: "SeerrTitle",
+            PosterUrl: isValidAndNotEmpty(poster) ? "https://image.tmdb.org/t/p/w300" + poster : "",
+            Requested: status = 2 or status = 3
+        })
+    end for
+    return results
+end function
