@@ -634,7 +634,9 @@ function loadSeerrExploreItems() as dynamic
     base = kind = "tv" ? "/discover/tv" : "/discover/movies"
     topRated = base + "?sortBy=vote_average.desc&voteCountGte=" + (kind = "tv" ? "1500" : "3000")
     pages = []
-    for page = 1 to 5
+    ' Fewer pages on 512 MB Rokus.
+    lastPage = chainLookupReturn(m.global, "device.isLowMemoryDevice", false) ? 2 : 5
+    for page = 1 to lastPage
         pages.push("/discover/trending?page=" + page.toStr())
         pages.push(base + "?page=" + page.toStr())
         pages.push(topRated + "&page=" + page.toStr())

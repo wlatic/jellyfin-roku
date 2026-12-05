@@ -40,6 +40,7 @@ sub onHeightChanged()
 
     m.backdrop.height = calculatedHeight
     m.itemPoster.height = calculatedHeight
+    m.itemPoster.loadHeight = calculatedHeight
     m.posterText.height = calculatedHeight
     m.title.translation = [0, calculatedHeight + 25]
     ' Bottom of the poster (the poster starts 23 down)
@@ -49,6 +50,7 @@ end sub
 sub onWidthChanged()
     m.backdrop.width = m.top.width
     m.itemPoster.width = m.top.width
+    m.itemPoster.loadWidth = m.top.width
     m.posterText.width = m.top.width
     m.title.maxWidth = m.top.width
     m.itemIcon.translation = [m.top.width, 10]

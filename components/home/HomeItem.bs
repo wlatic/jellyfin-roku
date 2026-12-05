@@ -121,6 +121,10 @@ sub itemContentChanged()
     m.itemPoster.width = itemData.imageWidth
     m.itemPoster.height = ITEM_IMAGE_HEIGHT
     m.itemPoster.loadDisplayMode = "scaleToZoom"
+    ' Decode images at tile size, not full size: on low-memory Rokus full-size posters push
+    ' others out of texture memory and tiles go blank.
+    m.itemPoster.loadWidth = m.itemPoster.width
+    m.itemPoster.loadHeight = m.itemPoster.height
 
     m.showProgressBarAnimation.control = AnimationControl.STOP
     m.itemProgressBackground.width = itemData.imageWidth
@@ -471,6 +475,7 @@ sub displayProgramInfo(itemData as object)
     if isValid(itemData.FHDItemWidth)
         realWidth = itemData.FHDItemWidth
         m.itemPoster.width = realWidth
+        m.itemPoster.loadWidth = realWidth
         m.itemText.maxWidth = realWidth - 8
         m.itemTextExtra.maxWidth = realWidth - 8
         m.backdrop.width = realWidth

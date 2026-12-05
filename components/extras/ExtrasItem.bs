@@ -66,6 +66,7 @@ sub showContent()
         m.posterImg.uri = cont.posterUrl
         m.posterImg.loadDisplayMode = m.posterDisplayMode
         m.posterImg.width = cont.imageWidth
+        m.posterImg.loadWidth = cont.imageWidth
 
         ' People without a photo get the person icon, kept square instead of stretched to the poster
         if not isValidAndNotEmpty(cont.posterUrl) and isStringEqual(cont.LookupCI("type"), ItemType.PERSON)
@@ -75,6 +76,7 @@ sub showContent()
 
         if isStringEqual(cont.LookupCI("type"), ItemType.MUSICVIDEO)
             m.posterImg.width = 400
+            m.posterImg.loadWidth = 400
             m.name.maxWidth = 400
             m.role.maxWidth = 400
             m.posterImg.height = 260
