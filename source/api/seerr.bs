@@ -7,28 +7,32 @@ import "pkg:/source/utils/misc.bs"
 ' sign-in is Seerr's Jellyfin Quick Connect, approved by this Roku's own Jellyfin session, so
 ' nothing is typed. The session cookie is kept per user. Call only from Task threads.
 
-const SEERR_URL_KEY = "seerr.url"
 const SEERR_COOKIE_KEY = "seerr.cookie"
-const SEERR_FAILED_KEY = "seerr.failedAt"
+const SEERR_FAILED_KEY = "seerr.signInFailedAt"
 ' After a failed sign-in, wait this long before trying again (so screens don't stall each time).
 const SEERR_RETRY_SECONDS = 600
 
 ' Remember the Seerr address the server reports (ProviderIds.JellyseerrRoot).
-sub seerrRememberUrl(url as dynamic)
-    if not isValidAndNotEmpty(url) then return
-    userId = m.global.session.user.id
-    if not isValidAndNotEmpty(userId) then return
-    if isStringEqual(registry_read(SEERR_URL_KEY, userId), url) then return
-    registry_write(SEERR_URL_KEY, url, userId)
-end sub
-
+' seerrBaseUrl: Seerr's address, found once per task. First the address saved in the user's
+' Jellyfin display preferences (plezy-library-rows, key "seerr:url"), which can point at an
+' address this network can reach; then the one Home Screen Sections names on its Discover items.
 function seerrBaseUrl() as dynamic
+    if isValidAndNotEmpty(m.seerrBase) then return m.seerrBase
     userId = m.global.session.user.id
     if not isValidAndNotEmpty(userId) then return invalid
-    url = registry_read(SEERR_URL_KEY, userId)
-    if isValidAndNotEmpty(url) then return url
 
-    ' Not seen yet: ask the server's Discover list, whose items carry the address.
+    req = APIRequest("/DisplayPreferences/plezy-library-rows", { userId: userId, client: "plezy" })
+    if isValid(req)
+        resp = getJsonResponse(req)
+        if resp.code = 200
+            saved = chainLookupReturn(resp.body, "CustomPrefs", {}).LookupCI("seerr:url")
+            if isValidAndNotEmpty(saved)
+                m.seerrBase = saved
+                return saved
+            end if
+        end if
+    end if
+
     req = APIRequest("/HomeScreen/Section/DiscoverMovies", { UserId: userId })
     if not isValid(req) then return invalid
     resp = getJsonResponse(req)
@@ -36,7 +40,7 @@ function seerrBaseUrl() as dynamic
         for each item in resp.body.Items
             root = chainLookupReturn(item, "ProviderIds.JellyseerrRoot", invalid)
             if isValidAndNotEmpty(root)
-                seerrRememberUrl(root)
+                m.seerrBase = root
                 return root
             end if
         end for
