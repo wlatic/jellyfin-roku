@@ -50,6 +50,11 @@ sub init()
     m.buttonGrp.setFocus(true)
     m.top.lastFocus = m.buttonGrp
     m.playFromBeginningButton = m.top.findNode("play-from-beginning-button")
+    ' Delete only for users the server lets delete (idea from JellyRock).
+    if not isStringEqual(chainLookupReturn(m.global.session, "user.settings", {}).LookupCI("content.candelete") ?? "", "true")
+        deleteButton = m.top.findNode("delete-button")
+        if isValid(deleteButton) then m.buttonGrp.content.removeChild(deleteButton)
+    end if
     setButtonColors()
 
     m.loadStatus = ViewLoadStatus.INIT

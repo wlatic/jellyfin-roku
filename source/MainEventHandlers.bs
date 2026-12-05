@@ -1549,6 +1549,16 @@ sub onButtonSelectedEvent(msg)
         return
     end if
 
+    ' Delete the title from the server, after asking.
+    if isStringEqual(btn, "delete-button")
+        item = chainLookup(activeScene, "itemContent")
+        if isValid(item) and isValidAndNotEmpty(item.id)
+            name = chainLookupReturn(item, "json.Name", "") ?? ""
+            m.global.sceneManager.callFunc("optionDialog", "deleteitem", tr("Delete") + " " + name + "?", [tr("This removes the file from the server for everyone. It cannot be undone.")], [tr("Cancel"), tr("Delete")], { id: item.id, name: name })
+        end if
+        return
+    end if
+
     if isStringEqual(btn, "goToSeriesButton")
         MainAction.onGoToSeriesButtonClicked(activeScene)
         return
@@ -1727,6 +1737,30 @@ sub onDataReturnedEvent(msg)
     params = chainLookup(popupNode, "returndata.params")
     selectedPopupAction = chainLookup(popupNode, "returndata.indexselected")
     selectedPopupButton = chainLookup(popupNode, "returndata.buttonselected")
+
+    if isStringEqual(selectedPopupID, "deleteitem")
+        ' Cancel is first (and focused), so only choosing Delete deletes.
+        if selectedPopupAction = 1 and isValid(params)
+            req = APIRequest("/Items/" + params.id)
+            code = 0
+            if isValid(req)
+                port = CreateObject("roMessagePort")
+                req.SetMessagePort(port)
+                req.SetRequest("DELETE")
+                if req.AsyncGetToString()
+                    msg = wait(20000, port)
+                    if type(msg) = "roUrlEvent" then code = msg.GetResponseCode()
+                end if
+            end if
+            if code >= 200 and code < 300
+                m.global.sceneManager.callFunc("popScene")
+                m.global.sceneManager.callFunc("standardDialog", tr("Deleted"), { data: ["<p>" + params.name + " " + tr("was deleted.") + "</p>"] })
+            else
+                m.global.sceneManager.callFunc("standardDialog", tr("Could not delete"), { data: ["<p>" + tr("The server did not delete it.") + " (" + code.toStr() + ")</p>"] })
+            end if
+        end if
+        return
+    end if
 
     if isStringEqual(selectedPopupID, "seerrrequest")
         if selectedPopupAction = 0 and isValid(params)
