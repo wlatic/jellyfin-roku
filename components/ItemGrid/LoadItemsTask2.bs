@@ -558,7 +558,9 @@ function loadExploreItems() as object
         tmdb = chainLookupReturn(item, "ProviderIds.Jellyseerr", invalid)
         if isValidAndNotEmpty(tmdb)
             mediaType = item.LookupCI("SourceType") ?? "movie"
-            tmp = CreateObject("roSGNode", "JFContentItem")
+            ' Grid tiles read item details from json, so give them a minimal item.
+            tmp = CreateObject("roSGNode", "MovieData")
+            tmp.json = { id: "seerr-" + mediaType + "-" + tmdb, name: item.LookupCI("Name"), UserData: { Played: false, IsFavorite: false } }
             tmp.id = "seerr-" + mediaType + "-" + tmdb
             tmp.title = item.LookupCI("Name")
             tmp.Type = "SeerrTitle"
