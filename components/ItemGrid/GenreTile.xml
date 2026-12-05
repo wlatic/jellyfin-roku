@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One genre on a library's Genres view: art under a tint, the name in the middle -->
+<component name="GenreTile" extends="Group">
+  <children>
+    <Rectangle id="base" width="420" height="236" color="0x33486EFF" />
+    <Poster id="art" width="420" height="236" loadWidth="420" loadHeight="236" loadDisplayMode="scaleToZoom" />
+    <Rectangle id="tint" width="420" height="236" color="0x33486EFF" opacity="0.78" />
+    <Label id="name" width="420" height="236" horizAlign="center" vertAlign="center" wrap="true" maxLines="2" color="0xFFFFFFFF">
+      <Font role="font" uri="font:BoldSystemFontFile" size="34" />
+    </Label>
+  </children>
+  <interface>
+    <field id="width" type="float" onChange="onSizeChanged" />
+    <field id="height" type="float" onChange="onSizeChanged" />
+    <field id="itemContent" type="node" onChange="itemContentChanged" />
+    <field id="itemHasFocus" type="boolean" />
+  </interface>
+</component>

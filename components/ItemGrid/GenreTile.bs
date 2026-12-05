@@ -1,0 +1,33 @@
+import "pkg:/source/utils/misc.bs"
+
+sub init()
+    m.base = m.top.findNode("base")
+    m.art = m.top.findNode("art")
+    m.tint = m.top.findNode("tint")
+    m.name = m.top.findNode("name")
+end sub
+
+sub onSizeChanged()
+    w = m.top.width
+    h = m.top.height
+    if w <= 0 or h <= 0 then return
+    for each node in [m.base, m.art, m.tint]
+        node.width = w
+        node.height = h
+    end for
+    m.name.width = w - 24
+    m.name.height = h
+    m.name.translation = [12, 0]
+    m.art.loadWidth = w
+    m.art.loadHeight = h
+end sub
+
+sub itemContentChanged()
+    item = m.top.itemContent
+    if not isValid(item) then return
+    accent = chainLookupReturn(item, "json.Accent", "0x33486EFF")
+    m.base.color = accent
+    m.tint.color = accent
+    m.name.text = item.title
+    m.art.uri = item.posterURL
+end sub

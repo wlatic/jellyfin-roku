@@ -1008,6 +1008,10 @@ sub ItemDataLoaded(msg)
             m.genreData.appendChild(item)
         end for
 
+        if itemData[0].getChildCount() > 0 and chainLookupReturn(itemData[0].getChild(0), "json.GenreTile", false)
+            useGenreTiles()
+        end if
+
         m.loadedItems = m.genreData.getChildCount()
 
         m.itemGrid.opacity = 0
@@ -1952,3 +1956,14 @@ sub onExploreToggle()
     m.dropdownOptionGroup@.setFocus("exploreButton", false)
 end sub
 
+' useGenreTiles: lays the genre list out as rows of four tinted tiles (Android's Genres tab).
+sub useGenreTiles()
+    m.genreList.itemComponentName = "GenreTile"
+    m.genreList.showRowLabel = [false]
+    m.genreList.itemSize = [1720, 256]
+    m.genreList.rowItemSize = [[415, 234]]
+    m.genreList.rowHeights = [254]
+    m.genreList.rowItemSpacing = [[20, 0]]
+    m.genreList.itemSpacing = [0, 0]
+    m.genreList.numRows = 4
+end sub

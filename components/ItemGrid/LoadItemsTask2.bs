@@ -385,6 +385,12 @@ sub loadItems()
 
         if data.TotalRecordCount <> invalid then m.top.totalRecordCount = data.TotalRecordCount
 
+        ' Film and show libraries: one tinted tile per genre, as in the Android app
+        if isStringEqual(m.top.view, "Genres") and inArray(["movie", "series"], LCase(m.top.itemType ?? ""))
+            m.top.content = genreTileRows(data.Items)
+            return
+        end if
+
         for each item in data.Items
             tmp = invalid
             if m.top.ItemType = "audiobooks"
@@ -705,3 +711,99 @@ function loadExploreItems() as object
     return results
 end function
 
+' genreTileRows: the library's genres as rows of four tiles. Each tile shows art from this
+' library's best-rated title in the genre (the server's own genre art mixes libraries) under
+' a tint picked from the genre's name, the way the Android app draws them.
+function genreTileRows(genres as object) as object
+    art = libraryGenreArt()
+    rows = []
+    row = invalid
+    for each genre in genres
+        name = genre.LookupCI("Name") ?? ""
+        if name = "" then continue for
+        if not isValid(row) or row.getChildCount() >= 4
+            row = CreateObject("roSGNode", "ContentNode")
+            rows.push(row)
+        end if
+        tile = row.createChild("FolderData")
+        tile.libraryID = m.top.genreIds
+        tile.parentFolder = m.top.itemId
+        tile.id = m.top.itemId
+        tile.title = name
+        tile.type = "Folder"
+        tile.itemType = m.top.itemType
+        genre.AddReplace("passedData", m.top.passToItem)
+        genre.AddReplace("GenreTile", true)
+        genre.AddReplace("Accent", genreAccent(name))
+        tile.json = genre
+        url = art.LookupCI(LCase(name)) ?? ""
+        tile.posterURL = url
+        tile.FHDPOSTERURL = url
+        tile.HDPOSTERURL = url
+        tile.SDPOSTERURL = url
+    end for
+    return rows
+end function
+
+function libraryGenreArt() as object
+    art = {}
+    picked = {}
+    req = APIRequest("Items", {
+        UserId: m.global.session.user.id,
+        ParentId: m.top.itemId,
+        Recursive: true,
+        IncludeItemTypes: m.top.itemType,
+        SortBy: "CommunityRating",
+        SortOrder: "Descending",
+        Limit: 300,
+        Fields: "Genres",
+        EnableImageTypes: "Backdrop,Primary",
+        ImageTypeLimit: 1,
+        EnableUserData: false,
+        EnableTotalRecordCount: false
+    })
+    data = getJson(req)
+    if not isChainValid(data, "Items") then return picked
+    for each item in data.Items
+        genres = item.LookupCI("Genres")
+        if not isValidAndNotEmpty(genres) then continue for
+        url = ""
+        backdrops = item.LookupCI("BackdropImageTags")
+        primary = chainLookupReturn(item, "ImageTags.Primary", "")
+        if isValidAndNotEmpty(backdrops)
+            url = ImageURL(item.Id, "Backdrop", { maxWidth: 420, maxHeight: 236, tag: backdrops[0] })
+        else if isValidAndNotEmpty(primary)
+            url = ImageURL(item.Id, "Primary", { maxWidth: 420, maxHeight: 420, tag: primary })
+        end if
+        if url = "" then continue for
+        for each genre in genres
+            key = LCase(genre)
+            if not art.DoesExist(key) then art[key] = []
+            art[key].push(url)
+        end for
+    end for
+    ' Best-rated title per genre, but a different one on each tile where the library allows
+    used = {}
+    for each key in art
+        choice = art[key][0]
+        for each url in art[key]
+            if not used.DoesExist(url)
+                choice = url
+                exit for
+            end if
+        end for
+        used[choice] = true
+        picked[key] = choice
+    end for
+    return picked
+end function
+
+' genreAccent: the same tint for a genre on every device (the Android app's palette and hash).
+function genreAccent(name as string) as string
+    palette = ["0x91293DFF", "0x494616FF", "0x4C561BFF", "0x883E7DFF", "0x8B6122FF", "0x8B4D43FF", "0x23533CFF", "0x33486EFF", "0x846E49FF", "0x2B717EFF", "0x347431FF", "0x51284CFF", "0x37397AFF", "0x7A281AFF", "0x3B8265FF", "0x892959FF", "0x673E8BFF", "0x57222BFF", "0x704A23FF", "0x884624FF"]
+    hash& = 0
+    for i = 1 to Len(name)
+        hash& = (hash& * 31 + Asc(Mid(name, i, 1))) mod 1073741824&
+    end for
+    return palette[hash& mod palette.Count()]
+end function
