@@ -608,7 +608,11 @@ function seerrDownloadTile(title as object, defaultKind as string) as dynamic
         ProductionYear: Len(date) >= 4 ? Val(Left(date, 4)) : invalid,
         Type: "SeerrTitle"
     }
-    tmp.subTitle = tr("Download")
+    requested = seerrRequested(title)
+    json = tmp.json
+    json.requested = requested
+    tmp.json = json
+    tmp.subTitle = requested ? tr("Requested") : tr("Download")
     return tmp
 end function
 

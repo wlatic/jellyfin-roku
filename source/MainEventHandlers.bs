@@ -799,7 +799,10 @@ sub onSelectedItemEvent(msg)
             if not isValidAndNotEmpty(name) then name = selectedItem.labelText
             if not isValidAndNotEmpty(name) then name = chainLookupReturn(selectedItem, "json.name", "")
             if not isValidAndNotEmpty(name) then name = chainLookupReturn(selectedItem, "json.Name", "")
-            if parts.count() = 3
+            if isTitleRequested(selectedItem)
+                m.global.sceneManager.callFunc("standardDialog", name, { data: ["<p>" + tr("Already requested. It will appear in your library when it has downloaded.") + "</p>"] })
+            else if parts.count() = 3
+                m.seerrRequestNode = selectedItem
                 m.global.sceneManager.callFunc("optionDialog", "seerrrequest", name, [tr("Not in your library yet. Download asks for it; it will not play until it arrives.")], [tr("Download"), tr("Cancel")], { id: selectedItem.id, tmdbId: Val(parts[2]), mediaType: parts[1], name: name })
             end if
         else if isStringEqual(selectedItemType, "collectionfolder")
@@ -1731,6 +1734,8 @@ sub onDataReturnedEvent(msg)
             body = FormatJson({ UserId: m.global.session.user.id, MediaType: params.mediaType, MediaId: params.tmdbId })
             result = postJson(req, body)
             if isValid(result) and isValid(result.LookupCI("id"))
+                markTitleRequested(params.id, m.seerrRequestNode)
+                m.seerrRequestNode = invalid
                 m.global.sceneManager.callFunc("standardDialog", tr("Requested"), { data: ["<p>" + params.name + " " + tr("is waiting to download.") + "</p>"] })
             else
                 m.global.sceneManager.callFunc("standardDialog", tr("Could not request"), { data: ["<p>" + tr("The server could not pass the request to Seerr.") + "</p>"] })

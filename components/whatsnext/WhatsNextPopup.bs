@@ -95,7 +95,7 @@ sub addTile(row as object, item as object)
     node.id = item.Id
     node.labelText = item.Name
     if isDownload(item)
-        node.subTitle = (item.Requested = true) ? tr("Requested") : tr("Download")
+        node.subTitle = (item.Requested = true or isTitleRequested({ id: item.Id })) ? tr("Requested") : tr("Download")
         node.posterURL = item.PosterUrl
     else
         node.subTitle = isValid(item.ProductionYear) ? item.ProductionYear.toStr() : ""
@@ -155,7 +155,7 @@ end function
 
 ' A Download title: the first OK says what will happen, the second requests it.
 sub selectDownload(index as integer, item as object)
-    if item.Requested = true
+    if item.Requested = true or isTitleRequested({ id: item.Id })
         m.hint.text = item.Name + " " + tr("is already waiting to download.")
         return
     end if
@@ -183,6 +183,7 @@ sub onRequestDone()
     if index = invalid or index < 0 or index >= m.items.count() then return
     item = m.items[index]
     if result.ok = true
+        markTitleRequested(item.Id)
         item.Requested = true
         m.items[index] = item
         row = m.list.content.getChild(0)

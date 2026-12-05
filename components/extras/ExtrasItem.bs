@@ -52,6 +52,15 @@ sub showContent()
         cont = m.top.itemContent
 
         m.name.text = cont.labelText
+        if isStringEqual(cont.LookupCI("type"), "SeerrTitle")
+            if isTitleRequested(cont) and cont.subTitle <> tr("Requested") then cont.subTitle = tr("Requested")
+            ' A request made from this tile updates its subtitle: redraw.
+            if not isValid(m.watchedContent) or not m.watchedContent.isSameNode(cont)
+                if isValid(m.watchedContent) then m.watchedContent.unobserveFieldScoped("subTitle")
+                cont.observeFieldScoped("subTitle", "showContent")
+                m.watchedContent = cont
+            end if
+        end if
         m.name.maxWidth = cont.imageWidth
         m.role.maxWidth = cont.imageWidth
         m.posterImg.uri = cont.posterUrl

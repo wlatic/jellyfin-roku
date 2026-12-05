@@ -789,3 +789,30 @@ function scaleMaskSize(size as integer) as integer
 
     return size
 end function
+
+' isTitleRequested: whether a Seerr tile (id "seerr-<movie|tv>-<tmdb>") is already asked for, by its
+' own data or by a request made on this Roku since it started.
+function isTitleRequested(itemData as dynamic) as boolean
+    if not isValid(itemData) then return false
+    if chainLookupReturn(itemData, "json.requested", false) = true then return true
+    id = itemData.id
+    if not isValidAndNotEmpty(id) then id = chainLookupReturn(itemData, "json.id", "")
+    if not isValidAndNotEmpty(id) then return false
+    requested = m.global.requestedIds
+    return isValid(requested) and requested.DoesExist(id)
+end function
+
+' markTitleRequested: records a request and updates the tile it came from, so it shows Requested.
+sub markTitleRequested(id as string, node = invalid as dynamic)
+    requested = m.global.requestedIds
+    if not isValid(requested) then requested = {}
+    requested[id] = true
+    m.global.requestedIds = requested
+    if not isValid(node) then return
+    if node.hasField("json") and isValid(node.json)
+        json = node.json
+        json.requested = true
+        node.json = json
+    end if
+    if node.hasField("subTitle") then node.subTitle = tr("Requested")
+end sub

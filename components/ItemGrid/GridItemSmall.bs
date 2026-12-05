@@ -76,8 +76,16 @@ sub itemContentChanged()
     strip = m.top.findNode("newEpisodesStrip")
     label = invalid
     if isStringEqual(itemData.type, "Series") then label = chainLookupReturn(m.global, "newEpisodes." + (itemData.id ?? ""), invalid)
+    strip.color = "0xE50914FF"
+    if isStringEqual(itemData.type, "SeerrTitle") and isTitleRequested(itemData) then label = tr("Requested")
+    if isValidAndNotEmpty(label) and isStringEqual(itemData.type, "SeerrTitle") then strip.color = "0x2E7D32FF"
     strip.visible = isValidAndNotEmpty(label)
     if strip.visible then m.top.findNode("newEpisodesText").text = label
+    if not isValid(m.watchedContent) or not m.watchedContent.isSameNode(itemData)
+        if isValid(m.watchedContent) then m.watchedContent.unobserveFieldScoped("json")
+        itemData.observeFieldScoped("json", "itemContentChanged")
+        m.watchedContent = itemData
+    end if
 
     showWatchedCheckmark = true
 

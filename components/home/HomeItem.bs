@@ -80,6 +80,12 @@ sub itemContentChanged()
     itemData = m.top.itemContent
 
     if not isValid(itemData) then return
+    ' Redraw when a request marks this tile (markTitleRequested replaces its json).
+    if not isValid(m.watchedContent) or not m.watchedContent.isSameNode(itemData)
+        if isValid(m.watchedContent) then m.watchedContent.unobserveFieldScoped("json")
+        itemData.observeFieldScoped("json", "itemContentChanged")
+        m.watchedContent = itemData
+    end if
     localGlobal = m.global
     itemDataType = isValid(itemData.type) ? LCase(itemData.type) : ""
 
@@ -155,7 +161,7 @@ sub itemContentChanged()
         m.itemTextExtra.text = releaseText(itemData.json.releaseDate)
         m.itemTextExtra.visible = true
         m.playedIndicator.visible = false
-        showBannerStrip(tr("Requested"), "0x1B5E20E6")
+        showBannerStrip(tr("Requested"), "0x2E7D32FF")
         return
     end if
 
@@ -163,9 +169,9 @@ sub itemContentChanged()
         ' Not in the library: poster, name, and what selecting it does.
         m.itemText.text = itemData.json.name
         m.itemPoster.uri = itemData.posterURL
-        if itemData.json.requested = true
+        if isTitleRequested(itemData)
             m.itemTextExtra.text = isValidAndNotEmpty(itemData.json.releaseDate) ? releaseText(itemData.json.releaseDate) : tr("Requested")
-            showBannerStrip(tr("Requested"), "0x1B5E20E6")
+            showBannerStrip(tr("Requested"), "0x2E7D32FF")
         else if itemData.json.upcoming = true
             ' An upcoming film nobody has asked for: OK offers the request.
             m.itemTextExtra.text = releaseText(itemData.json.releaseDate) + " · " + tr("not requested")
@@ -627,10 +633,6 @@ sub showNewEpisodesStrip(itemData as object)
         return
     end if
     strip.color = "0xE50914FF"
-    strip.height = 30
-    label = strip.findNode("newEpisodesText")
-    label.height = 30
-    label.font = "font:SmallestBoldSystemFont"
     strip.width = m.itemPoster.width
     strip.translation = [0, m.itemPoster.height - 30]
     text = strip.findNode("newEpisodesText")
@@ -645,15 +647,13 @@ end sub
 sub showBannerStrip(text as string, color as string)
     strip = m.top.findNode("newEpisodesStrip")
     if not isValid(strip) then return
+    ' Same strip as New episode / New season; only the colour says what it means.
     strip.color = color
     strip.width = m.itemPoster.width
-    strip.height = 26
-    strip.translation = [0, m.itemPoster.height - 26]
+    strip.translation = [0, m.itemPoster.height - 30]
     label = strip.findNode("newEpisodesText")
     if isValid(label)
         label.width = m.itemPoster.width
-        label.height = 26
-        label.font = "font:SmallestSystemFont"
         label.text = text
     end if
     strip.visible = true
