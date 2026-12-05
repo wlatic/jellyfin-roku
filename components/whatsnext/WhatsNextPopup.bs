@@ -119,6 +119,7 @@ sub showDetails(index as integer)
     end if
     if isDownload(item)
         m.heading.text = tr("Download — not in your library")
+        if index <> m.pendingIndex then m.hint.text = tr("OK to download · Back to close")
     else
         m.heading.text = tr("Watch now — in your library")
     end if

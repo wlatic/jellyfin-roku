@@ -521,6 +521,7 @@ function seerrDownloadTile(title as object, defaultKind as string) as dynamic
     status = chainLookupReturn(title, "mediaInfo.status", 0)
     if status = 4 or status = 5 or not isValid(title.LookupCI("id")) then return invalid
     mediaType = title.LookupCI("mediaType") ?? defaultKind
+    if inJellyfin(mediaType, title.LookupCI("id"), title.LookupCI("title") ?? title.LookupCI("name")) then return invalid
     name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""
     date = title.LookupCI("releaseDate") ?? title.LookupCI("firstAirDate") ?? ""
     tmp = CreateObject("roSGNode", "ExtrasData")

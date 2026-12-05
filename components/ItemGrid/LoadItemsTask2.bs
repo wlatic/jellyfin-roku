@@ -594,6 +594,7 @@ function loadFocusedExploreItems() as dynamic
                     if seen.DoesExist(key) then continue for
                     seen[key] = true
                     mediaType = title.LookupCI("mediaType") ?? focus.kind
+                    if inJellyfin(mediaType, id, title.LookupCI("title") ?? title.LookupCI("name")) then continue for
                     name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""
                     tmp = CreateObject("roSGNode", "MovieData")
                     tmp.json = { id: "seerr-" + mediaType + "-" + key, name: name, UserData: { Played: false, IsFavorite: false } }

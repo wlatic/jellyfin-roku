@@ -148,3 +148,25 @@ function seerrSignIn() as boolean
     registry_write(SEERR_COOKIE_KEY, cookie, m.global.session.user.id)
     return true
 end function
+
+' inJellyfin: whether the library already has this TMDB title. Seerr's own availability can lag
+' behind or miss a match, so Download tiles are checked against Jellyfin too: search by name,
+' then compare TMDB ids (Jellyfin ignores a TMDB id filter on /Items).
+function inJellyfin(mediaType as string, tmdbId as dynamic, name as dynamic) as boolean
+    if not isValid(tmdbId) or not isValidAndNotEmpty(name) then return false
+    req = APIRequest("/Items", {
+        userId: m.global.session.user.id,
+        recursive: true,
+        includeItemTypes: mediaType = "tv" ? "Series" : "Movie",
+        searchTerm: name,
+        fields: "ProviderIds",
+        limit: 20
+    })
+    if not isValid(req) then return false
+    resp = getJsonResponse(req)
+    if resp.code <> 200 or not isChainValid(resp.body, "Items") then return false
+    for each item in resp.body.Items
+        if isStringEqual(chainLookupReturn(item, "ProviderIds.Tmdb", ""), tmdbId.toStr()) then return true
+    end for
+    return false
+end function

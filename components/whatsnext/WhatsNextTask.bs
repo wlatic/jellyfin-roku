@@ -81,6 +81,7 @@ function seerrDownloads(tmdb as dynamic, kind as string, limit as integer) as ob
         if results.count() >= limit then exit for
         status = chainLookupReturn(title, "mediaInfo.status", 0)
         if status = 4 or status = 5 or not isValid(title.LookupCI("id")) then continue for
+        if inJellyfin(title.LookupCI("mediaType") ?? kind, title.LookupCI("id"), title.LookupCI("title") ?? title.LookupCI("name")) then continue for
         date = title.LookupCI("releaseDate") ?? title.LookupCI("firstAirDate") ?? ""
         poster = title.LookupCI("posterPath")
         results.push({
