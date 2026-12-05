@@ -593,7 +593,6 @@ function loadFocusedExploreItems() as dynamic
                     if seen.DoesExist(key) then continue for
                     seen[key] = true
                     mediaType = title.LookupCI("mediaType") ?? focus.kind
-                    if inJellyfin(mediaType, id, title.LookupCI("title") ?? title.LookupCI("name")) then continue for
                     name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""
                     tmp = CreateObject("roSGNode", "MovieData")
                     tmp.json = { id: "seerr-" + mediaType + "-" + key, name: name, UserData: { Played: false, IsFavorite: false } }
@@ -612,12 +611,58 @@ function loadFocusedExploreItems() as dynamic
     return results
 end function
 
+' loadSeerrExploreItems: Explore for a movie or TV library: trending, popular and top rated from
+' Seerr, mixed page by page, without what Seerr knows is in the library (a hundred or more titles).
+' Invalid when Seerr is not reachable, so the server's shorter Discover list shows instead.
+function loadSeerrExploreItems() as dynamic
+    kind = isStringEqual(m.top.itemId, "DiscoverTV") ? "tv" : "movie"
+    base = kind = "tv" ? "/discover/tv" : "/discover/movies"
+    topRated = base + "?sortBy=vote_average.desc&voteCountGte=" + (kind = "tv" ? "1500" : "3000")
+    pages = []
+    for page = 1 to 3
+        pages.push("/discover/trending?page=" + page.toStr())
+        pages.push(base + "?page=" + page.toStr())
+        pages.push(topRated + "&page=" + page.toStr())
+    end for
+
+    results = []
+    seen = {}
+    reached = false
+    for each path in pages
+        data = seerrRequest("GET", path)
+        if not isChainValid(data, "results") then continue for
+        reached = true
+        for each title in data.results
+            mediaType = title.LookupCI("mediaType") ?? kind
+            id = title.LookupCI("id")
+            if mediaType <> kind or not isValid(id) then continue for
+            key = id.toStr()
+            if seen.DoesExist(key) or seerrAvailable(title) then continue for
+            seen[key] = true
+            name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""
+            tmp = CreateObject("roSGNode", "MovieData")
+            tmp.json = { id: "seerr-" + kind + "-" + key, name: name, UserData: { Played: false, IsFavorite: false } }
+            tmp.id = "seerr-" + kind + "-" + key
+            tmp.title = name
+            tmp.Type = "SeerrTitle"
+            poster = title.LookupCI("posterPath")
+            if isValidAndNotEmpty(poster) then tmp.posterUrl = "https://image.tmdb.org/t/p/w300" + poster
+            results.push(tmp)
+        end for
+    end for
+    if not reached then return invalid
+    m.top.totalRecordCount = results.count()
+    return results
+end function
+
 ' loadExploreItems: Titles this library does not have yet, from the Home Screen Sections
 ' plugin's Discover list for its kind (itemId: DiscoverMovies or DiscoverTV). Selecting one
 ' offers Download (see onSelectedItemEvent).
 function loadExploreItems() as object
     focused = loadFocusedExploreItems()
     if isValid(focused) then return focused
+    wide = loadSeerrExploreItems()
+    if isValid(wide) then return wide
     results = []
     req = APIRequest("/HomeScreen/Section/" + m.top.itemId, { UserId: m.global.session.user.id })
     if not isValid(req) then return results
