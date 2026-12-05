@@ -184,7 +184,7 @@ function loadHomeScreenSections() as object
 
     skipped = {
         "mymedia": true, "mymediasmall": true, "continuewatching": true, "nextup": true,
-        "continuewatchingnextup": true, "livetv": true, "upcomingmusic": true, "upcomingbooks": true,
+        "livetv": true, "upcomingmusic": true, "upcomingbooks": true,
         "upcomingshows": true, "upcomingmovies": true, "discovermovies": true, "discovertv": true,
         "myjellyseerrrequests": true
     }
@@ -194,7 +194,9 @@ function loadHomeScreenSections() as object
         if isValidAndNotEmpty(name) and not skipped.DoesExist(LCase(name))
             title = section.LookupCI("DisplayText")
             if not isValidAndNotEmpty(title) then title = name
-            tmp = CreateObject("roSGNode", "HomeData")
+            ' A plain node: HomeData expects a library item (it reads json.type).
+            tmp = CreateObject("roSGNode", "Node")
+            tmp.addFields({ json: {} })
             tmp.json = {
                 section: name,
                 title: title,

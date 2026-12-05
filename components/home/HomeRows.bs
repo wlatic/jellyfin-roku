@@ -82,6 +82,7 @@ end sub
 sub processUserSections()
     m.expectedRowCount = 0 ' the favorites row is hardcoded to always show atm
     m.processedRowCount = 0
+    m.hssMergedContinue = false
 
     ' Refresh the New episode / New season labels for show posters
     newEpisodesTask = createObject("roSGNode", "LoadItemsTask")
@@ -403,11 +404,25 @@ sub onHomeScreenSectionsLoaded(msg)
         imagesize = homeRowItemSizes.MOVIE_POSTER
         if isStringEqual(info.viewMode, "Landscape") then imagesize = homeRowItemSizes.WIDE_POSTER
 
+        merged = isStringEqual(info.section, "ContinueWatchingNextUp")
+        if merged
+            ' One merged row where the app's own Continue Watching row goes; its separate
+            ' Continue Watching and Next Up rows are dropped.
+            m.hssMergedContinue = true
+            removeHomeSection(tr("Continue Watching"))
+            removeHomeSection(tr("Next Up"))
+        end if
+
         if not sectionExists(info.title)
-            placeholder = m.top.content.CreateChild("HomeRow")
+            placeholder = CreateObject("roSGNode", "HomeRow")
             placeholder.title = info.title
             placeholder.imageWidth = imagesize[0]
             placeholder.cursorSize = imagesize
+            if merged
+                m.top.content.insertChild(placeholder, getOriginalSectionIndex("resume"))
+            else
+                m.top.content.appendChild(placeholder)
+            end if
         end if
 
         loadRow = createObject("roSGNode", "LoadItemsTask")
@@ -1113,6 +1128,11 @@ sub updateContinueWatchingItems()
     itemData = m.LoadContinueWatchingTask.content
     m.LoadContinueWatchingTask.unobserveField("content")
     m.LoadContinueWatchingTask.content = []
+    ' The server's merged Continue Watching / Next Up row replaces this one.
+    if m.hssMergedContinue = true
+        removeHomeSection(tr("Continue Watching"))
+        return
+    end if
 
     sectionName = tr("Continue Watching")
 
@@ -1200,6 +1220,10 @@ sub updateNextUpItems()
     m.LoadNextUpTask.unobserveField("content")
     m.LoadNextUpTask.content = []
     m.LoadNextUpTask.control = "STOP"
+    if m.hssMergedContinue = true
+        removeHomeSection(tr("Next Up"))
+        return
+    end if
 
     sectionName = tr("Next Up")
 
