@@ -2,8 +2,9 @@
 <component name="WhatsNextScene" extends="JFScreen">
   <children>
     <Rectangle color="0x000000FF" width="1920" height="1080" />
-    <Text id="finished" translation="[103, 40]" font="font:SmallBoldSystemFont" color="#aaaaaa" />
     <WhatsNextPopup id="popup" visible="false" />
+    <!-- Above the popup's wash, so it is not dimmed -->
+    <Text id="finished" translation="[103, 32]" font="font:SmallestBoldSystemFont" color="#aaaaaa" />
   </children>
   <interface>
     <field id="itemId" type="string" onChange="onItemIdChanged" />
