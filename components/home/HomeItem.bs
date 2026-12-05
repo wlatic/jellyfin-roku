@@ -155,6 +155,7 @@ sub itemContentChanged()
         m.itemTextExtra.text = tr("Waiting") + (isValidAndNotEmpty(itemData.json.releaseDate) ? " · " + itemData.json.releaseDate : "")
         m.itemTextExtra.visible = true
         m.playedIndicator.visible = false
+        showBannerStrip(tr("Requested"), "0x2E7D32FF")
         return
     end if
 
@@ -162,7 +163,13 @@ sub itemContentChanged()
         ' Not in the library: poster, name, and what selecting it does.
         m.itemText.text = itemData.json.name
         m.itemPoster.uri = itemData.posterURL
-        m.itemTextExtra.text = tr("Download") + (isValidAndNotEmpty(itemData.json.year) ? " · " + itemData.json.year : "")
+        if itemData.json.upcoming = true
+            ' An upcoming film nobody has asked for: OK offers the request.
+            m.itemTextExtra.text = tr("Not requested") + (isValidAndNotEmpty(itemData.json.releaseDate) ? " · " + itemData.json.releaseDate : "")
+            showBannerStrip(tr("Not requested"), "0x555555FF")
+        else
+            m.itemTextExtra.text = tr("Download") + (isValidAndNotEmpty(itemData.json.year) ? " · " + itemData.json.year : "")
+        end if
         m.itemTextExtra.visible = true
         m.playedIndicator.visible = false
         return
@@ -617,6 +624,7 @@ sub showNewEpisodesStrip(itemData as object)
         strip.visible = false
         return
     end if
+    strip.color = "0xE50914FF"
     strip.width = m.itemPoster.width
     strip.translation = [0, m.itemPoster.height - 30]
     text = strip.findNode("newEpisodesText")
@@ -625,3 +633,19 @@ sub showNewEpisodesStrip(itemData as object)
     strip.visible = true
 end sub
 
+
+' showBannerStrip: A coloured strip along the bottom of the poster (the new-episodes strip, reused)
+' saying where a title stands, e.g. Requested.
+sub showBannerStrip(text as string, color as string)
+    strip = m.top.findNode("newEpisodesStrip")
+    if not isValid(strip) then return
+    strip.color = color
+    strip.width = m.itemPoster.width
+    strip.translation = [0, m.itemPoster.height - 30]
+    label = strip.findNode("newEpisodesText")
+    if isValid(label)
+        label.width = m.itemPoster.width
+        label.text = UCase(text)
+    end if
+    strip.visible = true
+end sub

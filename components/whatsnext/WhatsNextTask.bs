@@ -79,8 +79,7 @@ function seerrDownloads(tmdb as dynamic, kind as string, limit as integer) as ob
     if not isChainValid(data, "results") then return results
     for each title in data.results
         if results.count() >= limit then exit for
-        status = chainLookupReturn(title, "mediaInfo.status", 0)
-        if status = 4 or status = 5 or not isValid(title.LookupCI("id")) then continue for
+        if seerrAvailable(title) or not isValid(title.LookupCI("id")) then continue for
         if inJellyfin(title.LookupCI("mediaType") ?? kind, title.LookupCI("id"), title.LookupCI("title") ?? title.LookupCI("name")) then continue for
         date = title.LookupCI("releaseDate") ?? title.LookupCI("firstAirDate") ?? ""
         poster = title.LookupCI("posterPath")
@@ -91,7 +90,7 @@ function seerrDownloads(tmdb as dynamic, kind as string, limit as integer) as ob
             Overview: title.LookupCI("overview") ?? "",
             Type: "SeerrTitle",
             PosterUrl: isValidAndNotEmpty(poster) ? "https://image.tmdb.org/t/p/w300" + poster : "",
-            Requested: status = 2 or status = 3
+            Requested: seerrRequested(title)
         })
     end for
     return results

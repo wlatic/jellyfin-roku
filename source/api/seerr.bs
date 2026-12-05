@@ -170,3 +170,22 @@ function inJellyfin(mediaType as string, tmdbId as dynamic, name as dynamic) as 
     end for
     return false
 end function
+
+' seerrAvailable: whether Seerr says a title is (partly) in the library, in either quality.
+' Seerr tracks standard and 4K separately; a film kept only in 4K has status4k 5 and status 1.
+function seerrAvailable(title as object) as boolean
+    for each key in ["mediaInfo.status", "mediaInfo.status4k"]
+        status = chainLookupReturn(title, key, 0)
+        if status = 4 or status = 5 then return true
+    end for
+    return false
+end function
+
+' seerrRequested: whether someone has asked for it already (pending or approved, not yet here).
+function seerrRequested(title as object) as boolean
+    for each key in ["mediaInfo.status", "mediaInfo.status4k"]
+        status = chainLookupReturn(title, key, 0)
+        if status = 2 or status = 3 then return true
+    end for
+    return false
+end function

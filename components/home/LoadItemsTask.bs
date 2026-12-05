@@ -298,7 +298,55 @@ function loadHomeScreenSection() as object
         nextItem:
     end for
 
+    if upcomingMovies then appendSeerrUpcoming(results, 20)
     return results
+end function
+
+' appendSeerrUpcoming: after the films Radarr is waiting for, Seerr's other upcoming films, each
+' marked requested (Waiting) or not (OK offers the request), as on Android.
+sub appendSeerrUpcoming(results as object, limit as integer)
+    seen = {}
+    for each tile in results
+        seen[upcomingKey(tile.json.name)] = true
+    end for
+    data = seerrRequest("GET", "/discover/movies/upcoming?page=1")
+    if not isChainValid(data, "results") then return
+    for each title in data.results
+        if results.count() >= limit then exit for
+        name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""
+        id = title.LookupCI("id")
+        key = upcomingKey(name)
+        if not isValid(id) or name = "" or seen.DoesExist(key) or seerrAvailable(title) then continue for
+        seen[key] = true
+        tmp = CreateObject("roSGNode", "HomeData")
+        releaseDate = title.LookupCI("releaseDate") ?? ""
+        if seerrRequested(title)
+            tmp.json = { id: "upcoming-seerr-" + id.toStr(), name: name, Type: "WaitingTitle", releaseDate: Left(releaseDate, 10) }
+        else
+            tmp.json = {
+                id: "seerr-movie-" + id.toStr(),
+                name: name,
+                Type: "SeerrTitle",
+                mediaType: "movie",
+                tmdbId: id,
+                upcoming: true,
+                releaseDate: Left(releaseDate, 10)
+            }
+        end if
+        poster = title.LookupCI("posterPath")
+        if isValidAndNotEmpty(poster)
+            tmp.posterURL = "https://image.tmdb.org/t/p/w500" + poster
+            tmp.thumbnailURL = tmp.posterURL
+            tmp.widePosterURL = tmp.posterURL
+        end if
+        results.push(tmp)
+    end for
+end sub
+
+function upcomingKey(name as dynamic) as string
+    if not isValid(name) then return ""
+    rx = CreateObject("roRegex", "[^a-z0-9]", "")
+    return rx.ReplaceAll(LCase(name.toStr()), "")
 end function
 
 ' upcomingShowsAsSeries: Upcoming episodes (from Sonarr) shown as their series from the library,
@@ -518,8 +566,7 @@ end function
 ' seerrDownloadTile: a Download tile (ExtrasData) for a Seerr title, or invalid when the title is
 ' already available in the library.
 function seerrDownloadTile(title as object, defaultKind as string) as dynamic
-    status = chainLookupReturn(title, "mediaInfo.status", 0)
-    if status = 4 or status = 5 or not isValid(title.LookupCI("id")) then return invalid
+    if seerrAvailable(title) or not isValid(title.LookupCI("id")) then return invalid
     mediaType = title.LookupCI("mediaType") ?? defaultKind
     if inJellyfin(mediaType, title.LookupCI("id"), title.LookupCI("title") ?? title.LookupCI("name")) then return invalid
     name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""

@@ -587,9 +587,8 @@ function loadFocusedExploreItems() as dynamic
             if isChainValid(data, "results")
                 reached = true
                 for each title in data.results
-                    status = chainLookupReturn(title, "mediaInfo.status", 0)
                     id = title.LookupCI("id")
-                    if status = 4 or status = 5 or not isValid(id) then continue for
+                    if seerrAvailable(title) or not isValid(id) then continue for
                     key = id.toStr()
                     if seen.DoesExist(key) then continue for
                     seen[key] = true
