@@ -626,14 +626,14 @@ function seerrExploreJson(id as string, name as string, title as object) as obje
 end function
 
 ' loadSeerrExploreItems: Explore for a movie or TV library: trending, popular and top rated from
-' Seerr, mixed page by page, without what Seerr knows is in the library (a hundred or more titles).
+' Seerr (5 pages each), mixed page by page, without what Seerr knows is in the library (a hundred or more titles).
 ' Invalid when Seerr is not reachable, so the server's shorter Discover list shows instead.
 function loadSeerrExploreItems() as dynamic
     kind = isStringEqual(m.top.itemId, "DiscoverTV") ? "tv" : "movie"
     base = kind = "tv" ? "/discover/tv" : "/discover/movies"
     topRated = base + "?sortBy=vote_average.desc&voteCountGte=" + (kind = "tv" ? "1500" : "3000")
     pages = []
-    for page = 1 to 3
+    for page = 1 to 5
         pages.push("/discover/trending?page=" + page.toStr())
         pages.push(base + "?page=" + page.toStr())
         pages.push(topRated + "&page=" + page.toStr())
