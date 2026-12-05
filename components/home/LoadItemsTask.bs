@@ -185,8 +185,7 @@ function loadHomeScreenSections() as object
     skipped = {
         "mymedia": true, "mymediasmall": true, "continuewatching": true, "nextup": true,
         "livetv": true, "upcomingmusic": true, "upcomingbooks": true,
-        "upcomingshows": true, "upcomingmovies": true, "discovermovies": true, "discovertv": true,
-        "myjellyseerrrequests": true
+        "upcomingshows": true, "upcomingmovies": true, "myjellyseerrrequests": true
     }
 
     for each section in resp.body.Items
@@ -226,8 +225,30 @@ function loadHomeScreenSection() as object
     if resp.code <> 200 or not isChainValid(resp.body, "Items") then return results
 
     for each item in resp.body.Items
-        ' Titles the plugin pulls from Seerr are not in the library; requests come later.
-        if isValidAndNotEmpty(item.LookupCI("Id")) and not isChainValid(item, "ProviderIds.Jellyseerr")
+        tmdb = chainLookupReturn(item, "ProviderIds.Jellyseerr", invalid)
+        if isValidAndNotEmpty(tmdb)
+            ' A title from Seerr that is not in the library: offered for download.
+            tmp = CreateObject("roSGNode", "HomeData")
+            mediaType = item.LookupCI("SourceType") ?? "movie"
+            year = invalid
+            premiere = item.LookupCI("PremiereDate")
+            if isValidAndNotEmpty(premiere) then year = Left(premiere, 4)
+            tmp.json = {
+                id: "seerr-" + mediaType + "-" + tmdb,
+                name: item.LookupCI("Name"),
+                Type: "SeerrTitle",
+                mediaType: mediaType,
+                tmdbId: Val(tmdb),
+                year: year
+            }
+            poster = chainLookupReturn(item, "ProviderIds.JellyseerrPoster", "")
+            if isValidAndNotEmpty(poster)
+                tmp.posterURL = m.global.session.server.url + poster
+                tmp.thumbnailURL = tmp.posterURL
+                tmp.widePosterURL = tmp.posterURL
+            end if
+            results.push(tmp)
+        else if isValidAndNotEmpty(item.LookupCI("Id"))
             tmp = CreateObject("roSGNode", "HomeData")
             json = {
                 id: item.LookupCI("Id"),

@@ -768,7 +768,12 @@ sub onSelectedItemEvent(msg)
             if isStringEqual(type(selectedItemType), "rostring") then selectedItemType = LCase(selectedItemType)
         end if
 
-        if isStringEqual(selectedItemType, "collectionfolder")
+        if isStringEqual(selectedItemType, "seerrtitle")
+            ' Not in the library: offer to download it (a Seerr request through the server).
+            stopLoadingSpinner()
+            info = selectedItem.json
+            m.global.sceneManager.callFunc("optionDialog", "seerrrequest", info.name, [tr("Not in your library yet. Download asks for it; it will not play until it arrives.")], [tr("Download"), tr("Cancel")], { id: info.id, tmdbId: info.tmdbId, mediaType: info.mediaType, name: info.name })
+        else if isStringEqual(selectedItemType, "collectionfolder")
             onLibrarySelection(selectedItem)
         else if isStringEqual(selectedItemType, "boxset")
             group = CreateVisualLibraryScene(selectedItem, ItemType.BOXSET)
@@ -1690,6 +1695,20 @@ sub onDataReturnedEvent(msg)
     params = chainLookup(popupNode, "returndata.params")
     selectedPopupAction = chainLookup(popupNode, "returndata.indexselected")
     selectedPopupButton = chainLookup(popupNode, "returndata.buttonselected")
+
+    if isStringEqual(selectedPopupID, "seerrrequest")
+        if selectedPopupAction = 0 and isValid(params)
+            req = APIRequest("/HomeScreen/DiscoverRequest")
+            body = FormatJson({ UserId: m.global.session.user.id, MediaType: params.mediaType, MediaId: params.tmdbId })
+            result = postJson(req, body)
+            if isValid(result) and isValid(result.LookupCI("id"))
+                m.global.sceneManager.callFunc("standardDialog", tr("Requested"), { data: ["<p>" + params.name + " " + tr("is waiting to download.") + "</p>"] })
+            else
+                m.global.sceneManager.callFunc("standardDialog", tr("Could not request"), { data: ["<p>" + tr("The server could not pass the request to Seerr.") + "</p>"] })
+            end if
+        end if
+        return
+    end if
 
     if isStringEqual(selectedPopupID, "confirmexit")
         if selectedPopupAction = 1
