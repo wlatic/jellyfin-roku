@@ -1,3 +1,4 @@
+import "pkg:/source/api/seerr.bs"
 import "pkg:/source/api/baserequest.bs"
 import "pkg:/source/api/Image.bs"
 import "pkg:/source/api/Items.bs"
@@ -485,7 +486,99 @@ function loadMoreLikeThis() as object
         results.push(tmp)
     end for
 
+    ' Then TMDB's recommendations not in the library (through Seerr), offered for download.
+    for each extra in seerrNotInLibrary(m.top.itemId, 20)
+        results.push(extra)
+    end for
 
+    return results
+end function
+
+' seerrNotInLibrary: TMDB recommendations for a library item that are not in the library, as
+' Download tiles (ExtrasData). Empty when Seerr is not reachable.
+function seerrNotInLibrary(itemId as string, limit as integer) as object
+    results = []
+    req = APIRequest("/Users/" + m.global.session.user.id + "/Items/" + itemId)
+    if not isValid(req) then return results
+    item = getJsonResponse(req).body
+    tmdb = chainLookupReturn(item, "ProviderIds.Tmdb", invalid)
+    if not isValidAndNotEmpty(tmdb) then return results
+    kind = isStringEqual(chainLookupReturn(item, "Type", ""), "Series") ? "tv" : "movie"
+
+    data = seerrRequest("GET", "/" + kind + "/" + tmdb + "/recommendations?page=1")
+    if not isChainValid(data, "results") then return results
+    for each title in data.results
+        if results.count() >= limit then exit for
+        tile = seerrDownloadTile(title, kind)
+        if isValid(tile) then results.push(tile)
+    end for
+    return results
+end function
+
+' seerrDownloadTile: a Download tile (ExtrasData) for a Seerr title, or invalid when the title is
+' already available in the library.
+function seerrDownloadTile(title as object, defaultKind as string) as dynamic
+    status = chainLookupReturn(title, "mediaInfo.status", 0)
+    if status = 4 or status = 5 or not isValid(title.LookupCI("id")) then return invalid
+    mediaType = title.LookupCI("mediaType") ?? defaultKind
+    name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""
+    date = title.LookupCI("releaseDate") ?? title.LookupCI("firstAirDate") ?? ""
+    tmp = CreateObject("roSGNode", "ExtrasData")
+    poster = title.LookupCI("posterPath")
+    if isValidAndNotEmpty(poster) then tmp.posterURL = "https://image.tmdb.org/t/p/w300" + poster
+    tmp.json = {
+        Id: "seerr-" + mediaType + "-" + title.LookupCI("id").toStr(),
+        Name: name,
+        ProductionYear: Len(date) >= 4 ? Val(Left(date, 4)) : invalid,
+        Type: "SeerrTitle"
+    }
+    tmp.subTitle = tr("Download")
+    return tmp
+end function
+
+' personNotInLibrary: a person's films and shows from TMDB (through Seerr) that are not in the
+' library, most popular first. Leaves out talk shows, news, appearances as themselves and guest
+' spots under three episodes, as the Android app does.
+function personNotInLibrary(personId as string, limit as integer) as object
+    results = []
+    req = APIRequest("/Users/" + m.global.session.user.id + "/Items/" + personId)
+    if not isValid(req) then return results
+    person = getJsonResponse(req).body
+    tmdb = chainLookupReturn(person, "ProviderIds.Tmdb", invalid)
+    if not isValidAndNotEmpty(tmdb) then return results
+
+    data = seerrRequest("GET", "/person/" + tmdb + "/combined_credits")
+    if not isChainValid(data, "cast") then return results
+    selfRole = CreateObject("roRegex", "\b(self|himself|herself|themselves|host|guest)\b", "i")
+    seen = {}
+    credits = []
+    for each raw in data.cast
+        mediaType = raw.LookupCI("mediaType") ?? ""
+        if mediaType <> "movie" and mediaType <> "tv" then continue for
+        character = raw.LookupCI("character")
+        if isValid(character) and selfRole.isMatch(character.toStr()) then continue for
+        episodes = raw.LookupCI("episodeCount")
+        if mediaType = "tv" and isValid(episodes) and episodes < 3 then continue for
+        skip = false
+        genres = raw.LookupCI("genreIds")
+        if isValid(genres)
+            for each g in genres
+                if g = 10763 or g = 10767 then skip = true
+            end for
+        end if
+        if skip or not isValidAndNotEmpty(raw.LookupCI("posterPath")) or not isValid(raw.LookupCI("id")) then continue for
+        key = mediaType + ":" + raw.LookupCI("id").toStr()
+        if seen.DoesExist(key) then continue for
+        seen[key] = true
+        raw.sortPopularity = raw.LookupCI("popularity") ?? 0
+        credits.push(raw)
+    end for
+    credits.SortBy("sortPopularity", "r")
+    for each raw in credits
+        if results.count() >= limit then exit for
+        tile = seerrDownloadTile(raw, raw.LookupCI("mediaType"))
+        if isValid(tile) then results.push(tile)
+    end for
     return results
 end function
 
@@ -1135,6 +1228,11 @@ sub loadItems()
 
     if isStringEqual(m.top.itemsToLoad, "personMovies")
         m.top.content = loadItemsByPerson(ItemType.MOVIE)
+        return
+    end if
+
+    if isStringEqual(m.top.itemsToLoad, "personNotInLibrary")
+        m.top.content = personNotInLibrary(m.top.itemId, 30)
         return
     end if
 

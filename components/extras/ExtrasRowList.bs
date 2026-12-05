@@ -35,6 +35,9 @@ sub init()
 
     m.LoadSeriesTask = CreateObject("roSGNode", "LoadItemsTask")
     m.LoadSeriesTask.itemsToLoad = "personSeries"
+
+    m.PersonDownloadTask = CreateObject("roSGNode", "LoadItemsTask")
+    m.PersonDownloadTask.itemsToLoad = "personNotInLibrary"
 end sub
 
 sub updateSize()
@@ -148,6 +151,12 @@ sub onLikeThisLoaded()
         for each item in data
             item.Id = item.json.LookupCI("Id")
             item.labelText = item.json.LookupCI("Name")
+            if isStringEqual(item.json.LookupCI("Type"), "SeerrTitle")
+                ' Not in the library: says what selecting it does.
+                item.Type = "SeerrTitle"
+                row.appendChild(item)
+                continue for
+            end if
             if isValid(item.json.LookupCI("ProductionYear"))
                 item.subTitle = stri(item.json.LookupCI("ProductionYear"))
             else if isValid(item.json.LookupCI("PremiereDate"))
@@ -238,6 +247,27 @@ sub onSeriesLoaded()
         m.top.content.appendChild(row)
     end if
     m.top.visible = true
+    m.PersonDownloadTask.itemId = m.personId
+    m.PersonDownloadTask.observeField("content", "onPersonDownloadsLoaded")
+    m.PersonDownloadTask.control = TaskControl.RUN
+end sub
+
+' The rest of the person's filmography from TMDB, offered for download.
+sub onPersonDownloadsLoaded()
+    data = m.PersonDownloadTask.content
+    m.PersonDownloadTask.unobserveField("content")
+    if not isValidAndNotEmpty(data) then return
+    if not m.top.hasItems then m.top.hasItems = true
+    row = CreateObject("roSGNode", "ContentNode")
+    row.Title = tr("Not in your library")
+    for each mov in data
+        mov.Id = mov.json.Id
+        mov.labelText = mov.json.Name
+        mov.Type = mov.json.Type
+        row.appendChild(mov)
+    end for
+    addRowSize([234, 396])
+    m.top.content.appendChild(row)
 end sub
 
 function buildRow(rowTitle as string, items, imgWdth = 0)

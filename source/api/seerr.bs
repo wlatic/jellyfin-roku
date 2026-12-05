@@ -1,0 +1,120 @@
+import "pkg:/source/api/baserequest.bs"
+import "pkg:/source/utils/config.bs"
+import "pkg:/source/utils/misc.bs"
+
+' Seerr for the TMDB features (full More Like This, actor filmographies, Download suggestions).
+' The address comes from the server (Home Screen Sections' Discover items name it), and the
+' sign-in is Seerr's Jellyfin Quick Connect, approved by this Roku's own Jellyfin session, so
+' nothing is typed. The session cookie is kept per user. Call only from Task threads.
+
+const SEERR_URL_KEY = "seerr.url"
+const SEERR_COOKIE_KEY = "seerr.cookie"
+
+' Remember the Seerr address the server reports (ProviderIds.JellyseerrRoot).
+sub seerrRememberUrl(url as dynamic)
+    if not isValidAndNotEmpty(url) then return
+    userId = m.global.session.user.id
+    if not isValidAndNotEmpty(userId) then return
+    if isStringEqual(registry_read(SEERR_URL_KEY, userId), url) then return
+    registry_write(SEERR_URL_KEY, url, userId)
+end sub
+
+function seerrBaseUrl() as dynamic
+    userId = m.global.session.user.id
+    if not isValidAndNotEmpty(userId) then return invalid
+    url = registry_read(SEERR_URL_KEY, userId)
+    if isValidAndNotEmpty(url) then return url
+
+    ' Not seen yet: ask the server's Discover list, whose items carry the address.
+    req = APIRequest("/HomeScreen/Section/DiscoverMovies", { UserId: userId })
+    if not isValid(req) then return invalid
+    resp = getJsonResponse(req)
+    if resp.code = 200 and isChainValid(resp.body, "Items")
+        for each item in resp.body.Items
+            root = chainLookupReturn(item, "ProviderIds.JellyseerrRoot", invalid)
+            if isValidAndNotEmpty(root)
+                seerrRememberUrl(root)
+                return root
+            end if
+        end for
+    end if
+    return invalid
+end function
+
+' One Seerr call. Signs in when there is no session or Seerr rejects it, once.
+function seerrRequest(method as string, path as string, body = invalid as dynamic) as dynamic
+    for attempt = 1 to 2
+        cookie = registry_read(SEERR_COOKIE_KEY, m.global.session.user.id)
+        if not isValidAndNotEmpty(cookie)
+            if not seerrSignIn() then return invalid
+            cookie = registry_read(SEERR_COOKIE_KEY, m.global.session.user.id)
+        end if
+        resp = seerrSend(method, path, body, cookie)
+        if resp.code = 401 or resp.code = 403
+            registry_delete(SEERR_COOKIE_KEY, m.global.session.user.id)
+        else if resp.code >= 200 and resp.code < 300
+            return resp.body
+        else
+            return invalid
+        end if
+    end for
+    return invalid
+end function
+
+function seerrSend(method as string, path as string, body as dynamic, cookie as dynamic) as object
+    base = seerrBaseUrl()
+    if not isValidAndNotEmpty(base) then return { code: 0, body: invalid, headers: {} }
+    req = CreateObject("roUrlTransfer")
+    req.SetUrl(base + "/api/v1" + path)
+    if Left(base, 8) = "https://" then req.SetCertificatesFile("common:/certs/ca-bundle.crt")
+    req.AddHeader("Accept", "application/json")
+    if isValidAndNotEmpty(cookie) then req.AddHeader("Cookie", cookie)
+    port = CreateObject("roMessagePort")
+    req.SetMessagePort(port)
+    req.RetainBodyOnError(true)
+    started = false
+    if method = "GET"
+        started = req.AsyncGetToString()
+    else
+        req.AddHeader("Content-Type", "application/json")
+        req.SetRequest(method)
+        started = req.AsyncPostFromString(isValid(body) ? FormatJson(body) : "{}")
+    end if
+    if not started then return { code: 0, body: invalid, headers: {} }
+    msg = wait(20000, port)
+    if type(msg) <> "roUrlEvent" then return { code: 0, body: invalid, headers: {} }
+    text = msg.GetString()
+    return { code: msg.GetResponseCode(), body: text = "" ? invalid : ParseJson(text), headers: msg.GetResponseHeaders() }
+end function
+
+' Quick Connect: Seerr hands out a code, this Roku approves it with its Jellyfin session,
+' Seerr confirms and issues its session cookie.
+function seerrSignIn() as boolean
+    started = seerrSend("POST", "/auth/jellyfin/quickconnect/initiate", {}, invalid)
+    code = chainLookupReturn(started, "body.code", invalid)
+    secret = chainLookupReturn(started, "body.secret", invalid)
+    if not isValidAndNotEmpty(code) or not isValidAndNotEmpty(secret) then return false
+
+    approve = APIRequest("/QuickConnect/Authorize", { code: code })
+    if not isValid(approve) then return false
+    postVoid(approve)
+
+    approved = false
+    for i = 1 to 10
+        check = seerrSend("GET", "/auth/jellyfin/quickconnect/check?secret=" + secret.EncodeUriComponent(), invalid, invalid)
+        if chainLookupReturn(check, "body.authenticated", false) = true
+            approved = true
+            exit for
+        end if
+        sleep(1000)
+    end for
+    if not approved then return false
+
+    done = seerrSend("POST", "/auth/jellyfin/quickconnect/authenticate", { secret: secret }, invalid)
+    if done.code < 200 or done.code >= 300 then return false
+    setCookie = done.headers.LookupCI("set-cookie")
+    if not isValidAndNotEmpty(setCookie) then return false
+    cookie = setCookie.Split(";")[0]
+    registry_write(SEERR_COOKIE_KEY, cookie, m.global.session.user.id)
+    return true
+end function
