@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="HeroTask" extends="Task">
+  <interface>
+    <field id="itemId" type="string" />
+    <!-- Name, meta line, overview and backdrop url for the home hero -->
+    <field id="details" type="assocarray" />
+  </interface>
+</component>

@@ -3,6 +3,15 @@
   <children>
     <Poster id="backdrop" loadDisplayMode="scaleToZoom" width="1920" height="1200" />
 
+    <!-- Hero: the focused tile's backdrop, name, details and overview, as in the Android app -->
+    <BackdropImage id="heroBackdrop" maskUri="pkg:/images/backgroundmask.png" translation="[820, 0]" maskSize="[1220,700]" />
+    <Group id="hero">
+      <Label id="heroName" translation="[111, 170]" width="1100" height="80" font="font:LargeBoldSystemFont" vertAlign="center" />
+      <Label id="heroMeta" translation="[111, 258]" width="1100" font="font:SmallestSystemFont" color="0xDDDDDDFF" />
+      <Label id="heroOverview" translation="[111, 305]" width="950" wrap="true" maxLines="3" lineSpacing="6" font="font:SmallestSystemFont" color="0xCCCCCCFF" />
+    </Group>
+    <Timer id="heroTimer" duration="0.35" repeat="false" />
+
     <LayoutGroup id="buttons" translation="[100, 100]" layoutDirection="horiz" horizAlignment="left" itemSpacings="[25]">
       <TextButton
         id="searchButton"
@@ -46,6 +55,7 @@
     <field id="playlistData" type="array" />
     <field id="selectedItem" alias="homeRows.selectedItem" />
     <field id="rowFocused" alias="homeRows.itemFocused" onchange="onRowFocusedChange" />
+    <field id="tileFocused" alias="homeRows.rowItemFocused" onchange="onTileFocusedChange" />
     <field id="quickPlayNode" alias="homeRows.quickPlayNode" />
     <function name="refresh" />
     <function name="loadLibraries" />

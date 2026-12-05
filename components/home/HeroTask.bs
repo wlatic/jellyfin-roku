@@ -1,0 +1,69 @@
+import "pkg:/source/api/baserequest.bs"
+import "pkg:/source/api/Image.bs"
+import "pkg:/source/utils/misc.bs"
+
+sub init()
+    m.top.functionName = "runTask"
+end sub
+
+' runTask: loads the focused home tile's details for the hero area above the rows.
+sub runTask()
+    id = m.top.itemId
+    req = APIRequest("/Users/" + m.global.session.user.id + "/Items/" + id)
+    if not isValid(req) then return
+    resp = getJsonResponse(req)
+    if not isValid(resp) or not isValid(resp.body) then return
+    m.top.details = heroDetails(resp.body)
+end sub
+
+function heroDetails(item as object) as object
+    itemType = LCase(item.LookupCI("Type") ?? "")
+    name = item.LookupCI("Name") ?? ""
+    meta = []
+    if itemType = "episode"
+        if isValidAndNotEmpty(item.LookupCI("SeriesName")) then name = item.SeriesName
+        season = item.LookupCI("ParentIndexNumber")
+        episode = item.LookupCI("IndexNumber")
+        if isValid(season) and isValid(episode)
+            meta.push("S" + season.toStr() + " E" + episode.toStr() + " · " + (item.LookupCI("Name") ?? ""))
+        else
+            meta.push(item.LookupCI("Name") ?? "")
+        end if
+    else if isValid(item.LookupCI("ProductionYear"))
+        meta.push(item.ProductionYear.toStr())
+    end if
+    if isValidAndNotEmpty(item.LookupCI("OfficialRating")) then meta.push(item.OfficialRating)
+    ticks = item.LookupCI("RunTimeTicks")
+    if isValid(ticks) and ticks > 0 and itemType = "movie"
+        minutes = Int(ticks / 600000000)
+        if minutes >= 60
+            meta.push((minutes \ 60).toStr() + "h " + (minutes mod 60).toStr() + "m")
+        else
+            meta.push(minutes.toStr() + "m")
+        end if
+    end if
+    rating = item.LookupCI("CommunityRating")
+    if isValid(rating) then meta.push("★ " + Str(Int(rating * 10) / 10).trim())
+
+    backdrop = ""
+    tags = item.LookupCI("BackdropImageTags")
+    if isValidAndNotEmpty(tags)
+        backdrop = ImageURL(item.Id, "Backdrop", { maxWidth: 1100, maxHeight: 700, tag: tags[0] })
+    else if isValidAndNotEmpty(item.LookupCI("ParentBackdropItemId")) and isValidAndNotEmpty(item.LookupCI("ParentBackdropImageTags"))
+        backdrop = ImageURL(item.ParentBackdropItemId, "Backdrop", { maxWidth: 1100, maxHeight: 700, tag: item.ParentBackdropImageTags[0] })
+    end if
+    ' Libraries have no backdrop: their own wide picture fills the hero instead
+    primaryTag = chainLookupReturn(item, "ImageTags.Primary", "")
+    if backdrop = "" and isValidAndNotEmpty(primaryTag) and (itemType = "collectionfolder" or itemType = "userview")
+        backdrop = ImageURL(item.Id, "Primary", { maxWidth: 1100, maxHeight: 700, tag: primaryTag })
+    end if
+    print "[Hero] "; itemType; " "; name; " backdrop="; backdrop <> ""
+
+    return {
+        id: item.Id,
+        name: name,
+        meta: meta.join("   "),
+        overview: item.LookupCI("Overview") ?? "",
+        backdrop: backdrop
+    }
+end function

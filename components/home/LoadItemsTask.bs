@@ -251,6 +251,7 @@ function loadHomeScreenSection() as object
                 mediaType: mediaType,
                 tmdbId: Val(tmdb),
                 year: year,
+                Overview: item.LookupCI("Overview"),
                 requested: requested.DoesExist(mediaType + ":" + tmdb) or requested.DoesExist("name:" + upcomingKey(item.LookupCI("Name")))
             }
             poster = chainLookupReturn(item, "ProviderIds.JellyseerrPoster", "")
@@ -268,6 +269,7 @@ function loadHomeScreenSection() as object
                 id: "upcoming-" + (chainLookupReturn(item, "ProviderIds.RadarrMovieId", "") ?? ""),
                 name: item.LookupCI("Name"),
                 Type: "WaitingTitle",
+                Overview: item.LookupCI("Overview"),
                 releaseDate: Left(premiere, 10)
             }
             poster = chainLookupReturn(item, "ProviderIds.RadarrPoster", "")
@@ -337,6 +339,10 @@ sub appendSeerrUpcoming(results as object, limit as integer)
                 releaseDate: Left(releaseDate, 10)
             }
         end if
+        json = tmp.json
+        json.Overview = title.LookupCI("overview")
+        if isValidAndNotEmpty(title.LookupCI("backdropPath")) then json.SeerrBackdrop = "https://image.tmdb.org/t/p/w1280" + title.backdropPath
+        tmp.json = json
         poster = title.LookupCI("posterPath")
         if isValidAndNotEmpty(poster)
             tmp.posterURL = "https://image.tmdb.org/t/p/w500" + poster
@@ -606,6 +612,8 @@ function seerrDownloadTile(title as object, defaultKind as string) as dynamic
         Id: "seerr-" + mediaType + "-" + title.LookupCI("id").toStr(),
         Name: name,
         ProductionYear: Len(date) >= 4 ? Val(Left(date, 4)) : invalid,
+        Overview: title.LookupCI("overview"),
+        SeerrBackdrop: isValidAndNotEmpty(title.LookupCI("backdropPath")) ? "https://image.tmdb.org/t/p/w1280" + title.backdropPath : invalid,
         Type: "SeerrTitle"
     }
     requested = seerrRequested(title)

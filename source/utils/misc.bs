@@ -845,3 +845,17 @@ sub showPosterPill(pill as object, text as string, color as string)
     pill.blendColor = color
     pill.visible = true
 end sub
+
+' releaseText: "Out Dec 19" (with the year when it is not this year) from an ISO date.
+function releaseText(isoDate as dynamic) as string
+    if not isValidAndNotEmpty(isoDate) or Len(isoDate) < 10 then return tr("Coming soon")
+    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    year = Val(Left(isoDate, 4))
+    month = Val(Mid(isoDate, 6, 2))
+    day = Val(Mid(isoDate, 9, 2))
+    if month < 1 or month > 12 then return tr("Coming soon")
+    text = tr("Out") + " " + months[month - 1] + " " + day.toStr()
+    now = CreateObject("roDateTime")
+    if year <> now.GetYear() then text += ", " + year.toStr()
+    return text
+end function

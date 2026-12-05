@@ -59,7 +59,7 @@ sub loadLibraries()
 end sub
 
 sub updateSize()
-    m.top.translation = [111, 180]
+    m.top.translation = [111, 480]
     itemHeight = 330
 
     'Set width of Rows to cut off at edge of Safe Zone

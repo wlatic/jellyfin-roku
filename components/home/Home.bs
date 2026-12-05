@@ -35,6 +35,91 @@ sub init()
     m.buttonsMove = m.top.findNode("buttonsMove")
 
     setButtonColors()
+
+    m.heroBackdrop = m.top.findNode("heroBackdrop")
+    m.heroName = m.top.findNode("heroName")
+    m.heroMeta = m.top.findNode("heroMeta")
+    m.heroOverview = m.top.findNode("heroOverview")
+    m.heroTimer = m.top.findNode("heroTimer")
+    m.heroTimer.observeField("fire", "loadHeroDetails")
+    m.heroCache = {}
+    m.heroItemId = ""
+end sub
+
+' onTileFocusedChange: the hero shows the focused tile's name at once; the rest loads once
+' focus rests on it for a moment, so scrolling along a row stays quick.
+sub onTileFocusedChange()
+    focus = m.top.tileFocused
+    if not isValidAndNotEmpty(focus) or not isValid(m.homeRows.content) then return
+    row = m.homeRows.content.getChild(focus[0])
+    if not isValid(row) then return
+    tile = row.getChild(focus[1])
+    if not isChainValid(tile, "json") then return
+    json = tile.json
+    id = json.LookupCI("Id") ?? ""
+    if id = m.heroItemId then return
+    m.heroItemId = id
+
+    itemType = LCase(json.LookupCI("Type") ?? "")
+    name = json.LookupCI("SeriesName") ?? json.LookupCI("Name") ?? tile.title ?? ""
+    m.heroName.text = name
+
+    if itemType = "seerrtitle" or itemType = "waitingtitle" or not isValidAndNotEmpty(id)
+        m.heroTimer.control = "stop"
+        meta = []
+        if isValid(json.LookupCI("ProductionYear"))
+            meta.push(json.ProductionYear.toStr())
+        else if isValidAndNotEmpty(json.LookupCI("year"))
+            meta.push(json.year)
+        else if isValidAndNotEmpty(json.LookupCI("releaseDate"))
+            meta.push(releaseText(json.releaseDate))
+        end if
+        if isTitleRequested(tile)
+            meta.push(tr("Requested"))
+        else if itemType = "seerrtitle"
+            meta.push(tr("Not in your library"))
+        end if
+        showHero({ name: name, meta: meta.join("   "), overview: json.LookupCI("Overview") ?? "", backdrop: json.LookupCI("SeerrBackdrop") ?? "" })
+        return
+    end if
+
+    if m.heroCache.DoesExist(id)
+        m.heroTimer.control = "stop"
+        showHero(m.heroCache[id])
+        return
+    end if
+    m.heroTimer.control = "stop"
+    m.heroTimer.control = "start"
+end sub
+
+sub loadHeroDetails()
+    id = m.heroItemId
+    if not isValidAndNotEmpty(id) then return
+    if isValid(m.heroTask) then m.heroTask.unobserveField("details")
+    m.heroTask = CreateObject("roSGNode", "HeroTask")
+    m.heroTask.observeField("details", "onHeroDetailsLoaded")
+    m.heroTask.itemId = id
+    m.heroTask.control = "RUN"
+end sub
+
+sub onHeroDetailsLoaded()
+    details = m.heroTask.details
+    if not isValid(details) then return
+    ' Keep a small cache so going back along a row is instant
+    if m.heroCache.Count() > 60 then m.heroCache = {}
+    m.heroCache[details.id] = details
+    if isStringEqual(details.id, m.heroItemId) then showHero(details)
+end sub
+
+sub showHero(details as object)
+    m.heroName.text = details.name
+    m.heroMeta.text = details.meta
+    m.heroOverview.text = details.overview
+    if chainLookupReturn(m.global, "device.isLowMemoryDevice", false)
+        m.heroBackdrop@.clearImage()
+    else
+        m.heroBackdrop@.changeImage(details.backdrop ?? "")
+    end if
 end sub
 
 sub refresh()
