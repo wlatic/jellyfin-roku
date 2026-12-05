@@ -71,6 +71,16 @@
           height="75"
           width="335" />
       </LayoutGroup>
+      <LayoutGroup id="exploreGroup" layoutDirection="vert" itemSpacings="[10]" visible="false">
+        <Text font="font:SmallSystemFont" text=" " />
+        <TextButton
+          id="exploreButton"
+          fontSize="28"
+          padding="35"
+          text="Explore"
+          height="75"
+          width="220" />
+      </LayoutGroup>
     </LayoutGroup>
   </children>
   <interface>
@@ -79,6 +89,8 @@
     <field id="canExitDown" type="boolean" value="true" />
     <field id="showOptions" type="boolean" alwaysNotify="true" />
     <field id="searchTerm" type="string" alwaysNotify="true" />
+    <field id="exploreToggle" type="boolean" alwaysNotify="true" />
+    <field id="showExplore" type="boolean" value="false" onChange="onShowExploreChange" />
     <function name="unfocusAllButtons" />
     <function name="setText" />
     <function name="setDisabled" />

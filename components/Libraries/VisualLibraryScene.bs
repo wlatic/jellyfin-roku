@@ -58,6 +58,7 @@ sub setupNodes()
     m.dropdownOptionGroup.observeFieldScoped("showOptions", "onShowOptionsChange")
     m.dropdownOptionGroup.observeFieldScoped("exit", "onExit")
     m.dropdownOptionGroup.observeFieldScoped("searchTerm", "onDropdownOptionGroupSearchTermChanged")
+    m.dropdownOptionGroup.observeFieldScoped("exploreToggle", "onExploreToggle")
 end sub
 
 sub onShowOptionsChange()
@@ -322,8 +323,11 @@ sub loadInitialItems()
 
     m.dropdownOptionGroup@.setSortAscending(m.sortAscending)
 
-    ' If view is not valid, use default view
-    if not inArray(["presentation", "grid", "Genres", "Episodes", "Explore"], m.view) then m.view = "presentation"
+    ' If view is not valid, use default view (Explore is never the opening view)
+    if not inArray(["presentation", "grid", "Genres", "Episodes"], m.view) then m.view = "presentation"
+
+    ' Explore button on the top bar for movie and TV libraries (not genre folders)
+    m.dropdownOptionGroup.showExplore = inArray([ItemType.MOVIE, ItemType.SERIES], LCase(m.top.mediaType ?? "")) and not isValid(m.top.parentItem.parentFolder) and not isStringEqual(getCollectionType(), ItemType.BOXSET)
 
     if isValid(m.top.parentItem.parentFolder)
         if not inArray(["presentation", "grid"], m.view) then m.view = "presentation"
@@ -1590,7 +1594,9 @@ sub onViewChange(viewChoice)
     m.view = viewChoice.LookupCI("name")
     m.dropdownOptionGroup@.setText("viewButton", tr(viewChoice.LookupCI("title")))
 
-    set_user_setting("display." + m.top.parentItem.Id + ".landing", m.view)
+    ' Explore is reached from its button; the library keeps opening in its usual view.
+    if not isStringEqual(m.view, "Explore") then set_user_setting("display." + m.top.parentItem.Id + ".landing", m.view)
+    m.dropdownOptionGroup@.setText("exploreButton", isStringEqual(m.view, "Explore") ? tr("Library") : tr("Explore"))
 
     ' Reset any filtering or search terms
     m.bypassSearchEvent = true
@@ -1901,3 +1907,18 @@ sub reclaimResources()
 
     m.global.sceneManager.unobserveFieldScoped("returnData")
 end sub
+
+' onExploreToggle: The top bar's Explore button switches to the Explore view, and back to the
+' view the library was in.
+sub onExploreToggle()
+    if isStringEqual(m.view, "Explore")
+        target = m.viewBeforeExplore ?? "presentation"
+        title = isStringEqual(target, "grid") ? "Grid" : (isStringEqual(target, "Genres") ? "Genres" : (isStringEqual(target, "Episodes") ? "Episodes" : "Presentation"))
+        onViewChange({ name: target, title: title })
+    else
+        m.viewBeforeExplore = m.view
+        onViewChange({ name: "Explore", title: "Explore" })
+    end if
+    m.dropdownOptionGroup@.setFocus("exploreButton", true)
+end sub
+

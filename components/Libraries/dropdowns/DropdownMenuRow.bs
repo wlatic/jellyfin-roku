@@ -61,7 +61,20 @@ sub init()
     m.viewButton.background = ColorPalette.WHITE
     m.viewButton.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
 
+    m.exploreGroup = m.top.findNode("exploreGroup")
+    m.exploreButton = m.top.findNode("exploreButton")
+    m.exploreButton.textColor = ColorPalette.DARKGREY
+    m.exploreButton.focusTextColor = ColorPalette.WHITE
+    m.exploreButton.background = ColorPalette.WHITE
+    m.exploreButton.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
+    m.exploreButton.text = tr("Explore")
+
     setSearchBackground(SearchButtonState.INACTIVE)
+end sub
+
+' The Explore button only shows for movie and TV libraries.
+sub onShowExploreChange()
+    m.exploreGroup.visible = m.top.showExplore
 end sub
 
 sub onMicIconBlendColorChange()
@@ -160,6 +173,7 @@ sub unfocusAllButtons(_ as dynamic)
     m.sortOrderButton.focus = false
     m.filterButton.focus = false
     m.viewButton.focus = false
+    m.exploreButton.focus = false
 end sub
 
 sub setSearchBackground(state)
@@ -250,6 +264,15 @@ function onKeyEvent(key as string, press as boolean) as boolean
             return true
         end if
 
+        if m.exploreButton.isinFocusChain()
+            m.exploreButton.focus = false
+            m.viewButton.focus = true
+            m.viewButton.setFocus(true)
+            group = m.global.sceneManager.callFunc("getActiveScene")
+            group.lastFocus = m.viewButton
+            return true
+        end if
+
         if m.viewButton.isinFocusChain()
             m.viewButton.focus = false
             m.filterButton.focus = true
@@ -299,10 +322,24 @@ function onKeyEvent(key as string, press as boolean) as boolean
             return true
         end if
 
+        if m.viewButton.isinFocusChain() and m.top.showExplore
+            m.viewButton.focus = false
+            m.exploreButton.focus = true
+            m.exploreButton.setFocus(true)
+            group = m.global.sceneManager.callFunc("getActiveScene")
+            group.lastFocus = m.exploreButton
+            return true
+        end if
+
         return false
     end if
 
     if isStringEqual(key, KeyCode.OK)
+        if m.exploreButton.isinFocusChain()
+            m.top.exploreToggle = true
+            return true
+        end if
+
         if m.voiceBox.isinFocusChain()
             if m.searchButtonDisabled
                 m.global.sceneManager.callFunc("standardDialog", "Search Unavailable", { data: [`<p>${m.disabledReason}</p>`] })
