@@ -420,6 +420,9 @@ sub onHomeScreenSectionsLoaded(msg)
             placeholder.cursorSize = imagesize
             if merged
                 m.top.content.insertChild(placeholder, getOriginalSectionIndex("resume"))
+            else if isStringEqual(info.section, "MyJellyseerrRequests")
+                ' Just arrived goes right under Continue Watching.
+                m.top.content.insertChild(placeholder, getOriginalSectionIndex("resume") + 1)
             else
                 m.top.content.appendChild(placeholder)
             end if

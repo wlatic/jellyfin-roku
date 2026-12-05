@@ -148,6 +148,16 @@ sub itemContentChanged()
         end if
     end if
 
+    if itemDataType = "waitingtitle"
+        ' Requested and coming: not playable yet.
+        m.itemText.text = itemData.json.name
+        m.itemPoster.uri = itemData.posterURL
+        m.itemTextExtra.text = tr("Waiting") + (isValidAndNotEmpty(itemData.json.releaseDate) ? " · " + itemData.json.releaseDate : "")
+        m.itemTextExtra.visible = true
+        m.playedIndicator.visible = false
+        return
+    end if
+
     if itemDataType = "seerrtitle"
         ' Not in the library: poster, name, and what selecting it does.
         m.itemText.text = itemData.json.name

@@ -42,6 +42,8 @@ sub onHeightChanged()
     m.itemPoster.height = calculatedHeight
     m.posterText.height = calculatedHeight
     m.title.translation = [0, calculatedHeight + 25]
+    ' Bottom of the poster (the poster starts 23 down)
+    m.top.findNode("newEpisodesStrip").translation = [0, 23 + calculatedHeight - 28]
 end sub
 
 sub onWidthChanged()
@@ -51,6 +53,8 @@ sub onWidthChanged()
     m.title.maxWidth = m.top.width
     m.itemIcon.translation = [m.top.width, 10]
     m.playedIndicator.translation = [m.top.width - m.playedIndicator.width, 22]
+    m.top.findNode("newEpisodesStrip").width = m.top.width
+    m.top.findNode("newEpisodesText").width = m.top.width
 end sub
 
 sub itemContentChanged()
@@ -67,6 +71,13 @@ sub itemContentChanged()
     itemData = m.top.itemContent
 
     if not isValid(itemData) then return
+
+    ' New episode / New season strip for shows the user watches (tiles are reused).
+    strip = m.top.findNode("newEpisodesStrip")
+    label = invalid
+    if isStringEqual(itemData.type, "Series") then label = chainLookupReturn(m.global, "newEpisodes." + (itemData.id ?? ""), invalid)
+    strip.visible = isValidAndNotEmpty(label)
+    if strip.visible then m.top.findNode("newEpisodesText").text = label
 
     showWatchedCheckmark = true
 

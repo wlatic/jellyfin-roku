@@ -184,8 +184,7 @@ function loadHomeScreenSections() as object
 
     skipped = {
         "mymedia": true, "mymediasmall": true, "continuewatching": true, "nextup": true,
-        "livetv": true, "upcomingmusic": true, "upcomingbooks": true,
-        "upcomingshows": true, "upcomingmovies": true, "myjellyseerrrequests": true
+        "livetv": true, "upcomingmusic": true, "upcomingbooks": true
     }
 
     for each section in resp.body.Items
@@ -193,6 +192,8 @@ function loadHomeScreenSections() as object
         if isValidAndNotEmpty(name) and not skipped.DoesExist(LCase(name))
             title = section.LookupCI("DisplayText")
             if not isValidAndNotEmpty(title) then title = name
+            ' Requests that have arrived: what the user asked for and can watch now.
+            if isStringEqual(name, "MyJellyseerrRequests") then title = tr("Just arrived for you")
             ' A plain node: HomeData expects a library item (it reads json.type).
             tmp = CreateObject("roSGNode", "Node")
             tmp.addFields({ json: {} })
@@ -224,8 +225,14 @@ function loadHomeScreenSection() as object
     resp = getJsonResponse(req)
     if resp.code <> 200 or not isChainValid(resp.body, "Items") then return results
 
+    if isStringEqual(section, "UpcomingShows") then return upcomingShowsAsSeries(resp.body.Items)
+    upcomingMovies = isStringEqual(section, "UpcomingMovies")
+    justArrived = isStringEqual(section, "MyJellyseerrRequests")
+
     for each item in resp.body.Items
         tmdb = chainLookupReturn(item, "ProviderIds.Jellyseerr", invalid)
+        if upcomingMovies then tmdb = invalid
+        if justArrived and chainLookupReturn(item, "UserData.Played", false) then goto nextItem
         if isValidAndNotEmpty(tmdb)
             ' A title from Seerr that is not in the library: offered for download.
             tmp = CreateObject("roSGNode", "HomeData")
@@ -242,6 +249,23 @@ function loadHomeScreenSection() as object
                 year: year
             }
             poster = chainLookupReturn(item, "ProviderIds.JellyseerrPoster", "")
+            if isValidAndNotEmpty(poster)
+                tmp.posterURL = m.global.session.server.url + poster
+                tmp.thumbnailURL = tmp.posterURL
+                tmp.widePosterURL = tmp.posterURL
+            end if
+            results.push(tmp)
+        else if upcomingMovies
+            ' A film Radarr is waiting for: not playable yet.
+            tmp = CreateObject("roSGNode", "HomeData")
+            premiere = item.LookupCI("PremiereDate") ?? ""
+            tmp.json = {
+                id: "upcoming-" + (chainLookupReturn(item, "ProviderIds.RadarrMovieId", "") ?? ""),
+                name: item.LookupCI("Name"),
+                Type: "WaitingTitle",
+                releaseDate: Left(premiere, 10)
+            }
+            poster = chainLookupReturn(item, "ProviderIds.RadarrPoster", "")
             if isValidAndNotEmpty(poster)
                 tmp.posterURL = m.global.session.server.url + poster
                 tmp.thumbnailURL = tmp.posterURL
@@ -270,8 +294,54 @@ function loadHomeScreenSection() as object
             tmp.json = json
             results.push(tmp)
         end if
+        nextItem:
     end for
 
+    return results
+end function
+
+' upcomingShowsAsSeries: Upcoming episodes (from Sonarr) shown as their series from the library,
+' soonest first and once per series, so selecting one opens the show.
+function upcomingShowsAsSeries(episodes as object) as object
+    results = []
+    req = APIRequest("/Items", {
+        userId: m.global.session.user.id,
+        IncludeItemTypes: "Series",
+        Recursive: true,
+        Fields: "PrimaryImageAspectRatio,Overview,Status",
+        EnableImageTypes: "Primary,Backdrop,Thumb",
+        ImageTypeLimit: 1
+    })
+    if not isValid(req) then return results
+    resp = getJsonResponse(req)
+    if resp.code <> 200 or not isChainValid(resp.body, "Items") then return results
+
+    byName = {}
+    for each series in resp.body.Items
+        key = LCase(series.LookupCI("Name") ?? "")
+        if not byName.DoesExist(key) then byName[key] = series
+    end for
+
+    seen = {}
+    for each episode in episodes
+        key = LCase(episode.LookupCI("SeriesName") ?? episode.LookupCI("Name") ?? "")
+        if byName.DoesExist(key) and not seen.DoesExist(key)
+            seen[key] = true
+            series = byName[key]
+            tmp = CreateObject("roSGNode", "HomeData")
+            json = {
+                id: series.LookupCI("Id"),
+                name: series.LookupCI("Name"),
+                Type: "Series",
+                ProductionYear: series.LookupCI("ProductionYear"),
+                Status: series.LookupCI("Status"),
+                UserData: series.LookupCI("UserData")
+            }
+            json.Append(ItemImageFields(series))
+            tmp.json = json
+            results.push(tmp)
+        end if
+    end for
     return results
 end function
 

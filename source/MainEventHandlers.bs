@@ -768,7 +768,13 @@ sub onSelectedItemEvent(msg)
             if isStringEqual(type(selectedItemType), "rostring") then selectedItemType = LCase(selectedItemType)
         end if
 
-        if isStringEqual(selectedItemType, "seerrtitle")
+        if isStringEqual(selectedItemType, "waitingtitle")
+            stopLoadingSpinner()
+            info = selectedItem.json
+            message = tr("Requested and waiting to download.")
+            if isValidAndNotEmpty(info.releaseDate) then message = message + " " + tr("Release date") + ": " + info.releaseDate
+            m.global.sceneManager.callFunc("standardDialog", info.name, { data: ["<p>" + message + "</p>"] })
+        else if isStringEqual(selectedItemType, "seerrtitle")
             ' Not in the library: offer to download it (a Seerr request through the server).
             stopLoadingSpinner()
             ' The id is "seerr-<movie|tv>-<tmdb id>" (Home rows and the Explore view).
