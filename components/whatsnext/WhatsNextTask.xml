@@ -6,6 +6,8 @@
     <field id="mode" type="string" value="suggest" />
     <field id="request" type="assocarray" />
     <field id="content" type="array" />
+    <!-- Download suggestions, published after the library titles -->
+    <field id="downloads" type="array" />
     <field id="requestResult" type="assocarray" />
   </interface>
 </component>

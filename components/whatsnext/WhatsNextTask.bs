@@ -67,10 +67,9 @@ sub loadSuggestions()
             end for
         end if
     end if
-    for each title in seerrDownloads(tmdb, kind, 8)
-        results.push(title)
-    end for
+    ' Library titles show at once; Seerr's can take a moment.
     m.top.content = results
+    m.top.downloads = seerrDownloads(tmdb, kind, 8)
 end sub
 
 function seerrDownloads(tmdb as dynamic, kind as string, limit as integer) as object

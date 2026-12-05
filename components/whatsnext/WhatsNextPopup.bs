@@ -38,11 +38,13 @@ sub showFor(itemId as string)
 
     if isValid(m.task)
         m.task.unobserveField("content")
+        m.task.unobserveField("downloads")
         m.task.control = TaskControl.STOP
     end if
     m.task = CreateObject("roSGNode", "WhatsNextTask")
     m.task.itemId = itemId
     m.task.observeField("content", "onSuggestionsLoaded")
+    m.task.observeField("downloads", "onDownloadsLoaded")
     m.task.control = TaskControl.RUN
 end sub
 
@@ -52,29 +54,55 @@ sub onSuggestionsLoaded()
     content = CreateObject("roSGNode", "ContentNode")
     row = content.createChild("ContentNode")
     for each item in m.items
-        node = row.createChild("ExtrasData")
-        node.id = item.Id
-        node.labelText = item.Name
-        if isDownload(item)
-            node.subTitle = (item.Requested = true) ? tr("Requested") : tr("Download")
-            node.posterURL = item.PosterUrl
-        else
-            node.subTitle = isValid(item.ProductionYear) ? item.ProductionYear.toStr() : ""
-            node.posterURL = ItemImageURL(item, ImageType.PRIMARY, imageSizes.DETAIL_ROW)
-        end if
-        node.json = item
-        node.Type = item.Type
+        addTile(row, item)
     end for
     m.list.content = content
 
     if m.items.count() = 0
         m.itemTitle.text = ""
-        m.emptyText.text = tr("Nothing like this found yet.")
+        m.emptyText.text = tr("Looking for titles to download…")
         m.emptyText.visible = true
         return
     end if
     showDetails(0)
     m.list.setFocus(true)
+end sub
+
+' Download suggestions arrive after the library titles and go on the end of the row.
+sub onDownloadsLoaded()
+    downloads = m.task.downloads
+    m.task.unobserveField("downloads")
+    row = m.list.content.getChild(0)
+    if not isValid(row) then return
+    hadItems = m.items.count() > 0
+    for each item in downloads
+        m.items.push(item)
+        addTile(row, item)
+    end for
+    if m.items.count() = 0
+        m.itemTitle.text = ""
+        m.emptyText.text = tr("Nothing like this found yet.")
+        m.emptyText.visible = true
+    else if not hadItems
+        m.emptyText.visible = false
+        showDetails(0)
+        m.list.setFocus(true)
+    end if
+end sub
+
+sub addTile(row as object, item as object)
+    node = row.createChild("ExtrasData")
+    node.id = item.Id
+    node.labelText = item.Name
+    if isDownload(item)
+        node.subTitle = (item.Requested = true) ? tr("Requested") : tr("Download")
+        node.posterURL = item.PosterUrl
+    else
+        node.subTitle = isValid(item.ProductionYear) ? item.ProductionYear.toStr() : ""
+        node.posterURL = ItemImageURL(item, ImageType.PRIMARY, imageSizes.DETAIL_ROW)
+    end if
+    node.json = item
+    node.Type = item.Type
 end sub
 
 sub onItemFocused()
@@ -167,6 +195,7 @@ end sub
 sub hidePopup()
     if isValid(m.task)
         m.task.unobserveField("content")
+        m.task.unobserveField("downloads")
         m.task.control = TaskControl.STOP
     end if
     m.pendingIndex = -1

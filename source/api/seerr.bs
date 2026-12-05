@@ -9,6 +9,9 @@ import "pkg:/source/utils/misc.bs"
 
 const SEERR_URL_KEY = "seerr.url"
 const SEERR_COOKIE_KEY = "seerr.cookie"
+const SEERR_FAILED_KEY = "seerr.failedAt"
+' After a failed sign-in, wait this long before trying again (so screens don't stall each time).
+const SEERR_RETRY_SECONDS = 600
 
 ' Remember the Seerr address the server reports (ProviderIds.JellyseerrRoot).
 sub seerrRememberUrl(url as dynamic)
@@ -46,10 +49,16 @@ function seerrRequest(method as string, path as string, body = invalid as dynami
     for attempt = 1 to 2
         cookie = registry_read(SEERR_COOKIE_KEY, m.global.session.user.id)
         if not isValidAndNotEmpty(cookie)
-            if not seerrSignIn() then return invalid
+            if seerrRecentlyFailed() then return invalid
+            if not seerrSignIn()
+                registry_write(SEERR_FAILED_KEY, CreateObject("roDateTime").AsSeconds().toStr(), m.global.session.user.id)
+                return invalid
+            end if
+            registry_delete(SEERR_FAILED_KEY, m.global.session.user.id)
             cookie = registry_read(SEERR_COOKIE_KEY, m.global.session.user.id)
         end if
         resp = seerrSend(method, path, body, cookie)
+        print "[Seerr] " + method + " " + path + " -> " + resp.code.toStr()
         if resp.code = 401 or resp.code = 403
             registry_delete(SEERR_COOKIE_KEY, m.global.session.user.id)
         else if resp.code >= 200 and resp.code < 300
@@ -61,12 +70,21 @@ function seerrRequest(method as string, path as string, body = invalid as dynami
     return invalid
 end function
 
+function seerrRecentlyFailed() as boolean
+    failedAt = registry_read(SEERR_FAILED_KEY, m.global.session.user.id)
+    if not isValidAndNotEmpty(failedAt) then return false
+    return CreateObject("roDateTime").AsSeconds() - Val(failedAt) < SEERR_RETRY_SECONDS
+end function
+
 function seerrSend(method as string, path as string, body as dynamic, cookie as dynamic) as object
     base = seerrBaseUrl()
     if not isValidAndNotEmpty(base) then return { code: 0, body: invalid, headers: {} }
     req = CreateObject("roUrlTransfer")
     req.SetUrl(base + "/api/v1" + path)
-    if Left(base, 8) = "https://" then req.SetCertificatesFile("common:/certs/ca-bundle.crt")
+    if Left(base, 8) = "https://"
+        req.SetCertificatesFile("common:/certs/ca-bundle.crt")
+        req.InitClientCertificates()
+    end if
     req.AddHeader("Accept", "application/json")
     if isValidAndNotEmpty(cookie) then req.AddHeader("Cookie", cookie)
     port = CreateObject("roMessagePort")
@@ -81,8 +99,13 @@ function seerrSend(method as string, path as string, body as dynamic, cookie as 
         started = req.AsyncPostFromString(isValid(body) ? FormatJson(body) : "{}")
     end if
     if not started then return { code: 0, body: invalid, headers: {} }
-    msg = wait(20000, port)
-    if type(msg) <> "roUrlEvent" then return { code: 0, body: invalid, headers: {} }
+    msg = wait(8000, port)
+    if type(msg) <> "roUrlEvent"
+        req.AsyncCancel()
+        print "[Seerr] timed out: " + base + path
+        return { code: 0, body: invalid, headers: {} }
+    end if
+    if msg.GetResponseCode() < 0 then print "[Seerr] " + base + path + " failed: " + msg.GetFailureReason()
     text = msg.GetString()
     return { code: msg.GetResponseCode(), body: text = "" ? invalid : ParseJson(text), headers: msg.GetResponseHeaders() }
 end function
@@ -93,6 +116,7 @@ function seerrSignIn() as boolean
     started = seerrSend("POST", "/auth/jellyfin/quickconnect/initiate", {}, invalid)
     code = chainLookupReturn(started, "body.code", invalid)
     secret = chainLookupReturn(started, "body.secret", invalid)
+    print "[Seerr] sign-in started: " + started.code.toStr()
     if not isValidAndNotEmpty(code) or not isValidAndNotEmpty(secret) then return false
 
     approve = APIRequest("/QuickConnect/Authorize", { code: code })
@@ -108,10 +132,12 @@ function seerrSignIn() as boolean
         end if
         sleep(1000)
     end for
+    print "[Seerr] quick connect approved: " + approved.toStr()
     if not approved then return false
 
     done = seerrSend("POST", "/auth/jellyfin/quickconnect/authenticate", { secret: secret }, invalid)
     if done.code < 200 or done.code >= 300 then return false
+    print "[Seerr] authenticate: " + done.code.toStr()
     setCookie = done.headers.LookupCI("set-cookie")
     if not isValidAndNotEmpty(setCookie) then return false
     cookie = setCookie.Split(";")[0]
