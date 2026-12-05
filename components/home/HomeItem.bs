@@ -152,10 +152,10 @@ sub itemContentChanged()
         ' Requested and coming: not playable yet.
         m.itemText.text = itemData.json.name
         m.itemPoster.uri = itemData.posterURL
-        m.itemTextExtra.text = tr("Waiting") + (isValidAndNotEmpty(itemData.json.releaseDate) ? " · " + itemData.json.releaseDate : "")
+        m.itemTextExtra.text = releaseText(itemData.json.releaseDate)
         m.itemTextExtra.visible = true
         m.playedIndicator.visible = false
-        showBannerStrip(tr("Requested"), "0x2E7D32FF")
+        showBannerStrip(tr("Requested"), "0x1B5E20E6")
         return
     end if
 
@@ -163,10 +163,12 @@ sub itemContentChanged()
         ' Not in the library: poster, name, and what selecting it does.
         m.itemText.text = itemData.json.name
         m.itemPoster.uri = itemData.posterURL
-        if itemData.json.upcoming = true
+        if itemData.json.requested = true
+            m.itemTextExtra.text = isValidAndNotEmpty(itemData.json.releaseDate) ? releaseText(itemData.json.releaseDate) : tr("Requested")
+            showBannerStrip(tr("Requested"), "0x1B5E20E6")
+        else if itemData.json.upcoming = true
             ' An upcoming film nobody has asked for: OK offers the request.
-            m.itemTextExtra.text = tr("Not requested") + (isValidAndNotEmpty(itemData.json.releaseDate) ? " · " + itemData.json.releaseDate : "")
-            showBannerStrip(tr("Not requested"), "0x555555FF")
+            m.itemTextExtra.text = releaseText(itemData.json.releaseDate) + " · " + tr("not requested")
         else
             m.itemTextExtra.text = tr("Download") + (isValidAndNotEmpty(itemData.json.year) ? " · " + itemData.json.year : "")
         end if
@@ -625,6 +627,10 @@ sub showNewEpisodesStrip(itemData as object)
         return
     end if
     strip.color = "0xE50914FF"
+    strip.height = 30
+    label = strip.findNode("newEpisodesText")
+    label.height = 30
+    label.font = "font:SmallestBoldSystemFont"
     strip.width = m.itemPoster.width
     strip.translation = [0, m.itemPoster.height - 30]
     text = strip.findNode("newEpisodesText")
@@ -641,11 +647,28 @@ sub showBannerStrip(text as string, color as string)
     if not isValid(strip) then return
     strip.color = color
     strip.width = m.itemPoster.width
-    strip.translation = [0, m.itemPoster.height - 30]
+    strip.height = 26
+    strip.translation = [0, m.itemPoster.height - 26]
     label = strip.findNode("newEpisodesText")
     if isValid(label)
         label.width = m.itemPoster.width
-        label.text = UCase(text)
+        label.height = 26
+        label.font = "font:SmallestSystemFont"
+        label.text = text
     end if
     strip.visible = true
 end sub
+
+' releaseText: "Out Dec 8" this year, "Out Dec 8, 2027" later, from an ISO date (YYYY-MM-DD).
+function releaseText(isoDate as dynamic) as string
+    if not isValidAndNotEmpty(isoDate) or Len(isoDate) < 10 then return tr("Coming soon")
+    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    year = Val(Left(isoDate, 4))
+    month = Val(Mid(isoDate, 6, 2))
+    day = Val(Mid(isoDate, 9, 2))
+    if month < 1 or month > 12 then return tr("Coming soon")
+    text = tr("Out") + " " + months[month - 1] + " " + day.toStr()
+    now = CreateObject("roDateTime")
+    if year <> now.GetYear() then text += ", " + year.toStr()
+    return text
+end function

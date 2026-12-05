@@ -229,6 +229,7 @@ function loadHomeScreenSection() as object
     if isStringEqual(section, "UpcomingShows") then return upcomingShowsAsSeries(resp.body.Items)
     upcomingMovies = isStringEqual(section, "UpcomingMovies")
     justArrived = isStringEqual(section, "MyJellyseerrRequests")
+    requested = invalid
 
     for each item in resp.body.Items
         tmdb = chainLookupReturn(item, "ProviderIds.Jellyseerr", invalid)
@@ -241,13 +242,16 @@ function loadHomeScreenSection() as object
             year = invalid
             premiere = item.LookupCI("PremiereDate")
             if isValidAndNotEmpty(premiere) then year = Left(premiere, 4)
+            ' Which of these someone has already asked for (once per row).
+            if requested = invalid then requested = requestedTitles()
             tmp.json = {
                 id: "seerr-" + mediaType + "-" + tmdb,
                 name: item.LookupCI("Name"),
                 Type: "SeerrTitle",
                 mediaType: mediaType,
                 tmdbId: Val(tmdb),
-                year: year
+                year: year,
+                requested: requested.DoesExist(mediaType + ":" + tmdb) or requested.DoesExist("name:" + upcomingKey(item.LookupCI("Name")))
             }
             poster = chainLookupReturn(item, "ProviderIds.JellyseerrPoster", "")
             if isValidAndNotEmpty(poster)
@@ -342,6 +346,30 @@ sub appendSeerrUpcoming(results as object, limit as integer)
         results.push(tmp)
     end for
 end sub
+
+' requestedTitles: What has been asked for and is not here yet: Seerr's requests ("movie:<tmdb>",
+' "tv:<tmdb>") and the films Radarr is waiting for ("name:<title>", from Upcoming Movies).
+function requestedTitles() as object
+    found = {}
+    data = seerrRequest("GET", "/request?take=200&skip=0&filter=all&sort=added")
+    if isChainValid(data, "results")
+        for each request in data.results
+            tmdb = chainLookupReturn(request, "media.tmdbId", invalid)
+            mediaType = chainLookupReturn(request, "media.mediaType", "movie")
+            if isValid(tmdb) then found[mediaType + ":" + tmdb.toStr()] = true
+        end for
+    end if
+    req = APIRequest("/HomeScreen/Section/UpcomingMovies", { UserId: m.global.session.user.id })
+    if isValid(req)
+        resp = getJsonResponse(req)
+        if resp.code = 200 and isChainValid(resp.body, "Items")
+            for each item in resp.body.Items
+                found["name:" + upcomingKey(item.LookupCI("Name"))] = true
+            end for
+        end if
+    end if
+    return found
+end function
 
 function upcomingKey(name as dynamic) as string
     if not isValid(name) then return ""
