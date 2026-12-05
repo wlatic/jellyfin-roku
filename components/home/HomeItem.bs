@@ -634,7 +634,7 @@ sub showNewEpisodesStrip(itemData as object)
     end if
     strip.color = "0xE50914FF"
     strip.width = m.itemPoster.width
-    strip.translation = [0, m.itemPoster.height - 30]
+    strip.translation = [0, m.itemPoster.height - 24]
     text = strip.findNode("newEpisodesText")
     text.width = m.itemPoster.width
     text.text = label
@@ -650,7 +650,7 @@ sub showBannerStrip(text as string, color as string)
     ' Same strip as New episode / New season; only the colour says what it means.
     strip.color = color
     strip.width = m.itemPoster.width
-    strip.translation = [0, m.itemPoster.height - 30]
+    strip.translation = [0, m.itemPoster.height - 24]
     label = strip.findNode("newEpisodesText")
     if isValid(label)
         label.width = m.itemPoster.width

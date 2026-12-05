@@ -43,7 +43,7 @@ sub onHeightChanged()
     m.posterText.height = calculatedHeight
     m.title.translation = [0, calculatedHeight + 25]
     ' Bottom of the poster (the poster starts 23 down)
-    m.top.findNode("newEpisodesStrip").translation = [0, 23 + calculatedHeight - 28]
+    m.top.findNode("newEpisodesStrip").translation = [0, 23 + calculatedHeight - 24]
 end sub
 
 sub onWidthChanged()

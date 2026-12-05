@@ -5,8 +5,10 @@
     <Poster id="itemIcon" width="100" height="100" translation="[190,85]" loadDisplayMode="scaleToFit" />
     <Poster id="itemPoster" width="464" height="261" loadDisplayMode="scaleToZoom">
       <PlayedCheckmark id="playedIndicator" translation="[375, 0]" />
-      <Rectangle id="newEpisodesStrip" visible="false" color="0xE50914FF" width="464" height="30" translation="[0,231]">
-        <Label id="newEpisodesText" horizAlign="center" vertAlign="center" font="font:SmallestBoldSystemFont" color="0xFFFFFFFF" width="464" height="30" />
+      <Rectangle id="newEpisodesStrip" visible="false" color="0xE50914FF" width="464" height="24" translation="[0,237]">
+        <Label id="newEpisodesText" horizAlign="center" vertAlign="center" color="0xFFFFFFFF" width="464" height="24">
+          <Font role="font" uri="font:BoldSystemFontFile" size="19" />
+        </Label>
       </Rectangle>
     </Poster>
 
