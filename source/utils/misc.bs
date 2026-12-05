@@ -816,3 +816,17 @@ sub markTitleRequested(id as string, node = invalid as dynamic)
     end if
     if node.hasField("subTitle") then node.subTitle = tr("Requested")
 end sub
+
+' isSecondaryAudioStream: A commentary or audio-description track, which automatic track choice
+' should pass over (the idea is JellyRock's isCommentaryAudioStream / isAudioDescriptionStream).
+' Jellyfin has no flag for these, so the title is all there is.
+function isSecondaryAudioStream(stream as dynamic) as boolean
+    if not isValid(stream) then return false
+    title = stream.LookupCI("Title")
+    if not isValidAndNotEmpty(title) then return false
+    lower = LCase(title.toStr())
+    if lower.Instr("commentary") >= 0 then return true
+    if lower.Instr("description") >= 0 or lower.Instr("descriptive") >= 0 or lower.Instr("described") >= 0 then return true
+    ' "AD" as a whole word in capitals ("English AD", "(AD)")
+    return CreateObject("roRegex", "\bAD\b", "").IsMatch(title.toStr())
+end function

@@ -734,7 +734,7 @@ sub SetDefaultAudioTrack(itemData)
         if itemData.mediaStreams[i].Type = "Audio"
             rokuTrackName = `#uniq:${itemData.mediaStreams[i].LookupCI("Title") ?? string.EMPTY}(${audioStreamCount})`
 
-            if firstAudioTrack < 0 then firstAudioTrack = i
+            if firstAudioTrack < 0 and not isSecondaryAudioStream(itemData.mediaStreams[i]) then firstAudioTrack = i
 
             if i = defaultAudioTrackIndex then defaultAudioTrackName = rokuTrackName
 
@@ -744,7 +744,7 @@ sub SetDefaultAudioTrack(itemData)
             end if
 
             ' No user selection and not configured to play the default, how about a preferred language?
-            if preferredAudioTrackIndex < 0 and isValid(preferredLanguage)
+            if preferredAudioTrackIndex < 0 and isValid(preferredLanguage) and not isSecondaryAudioStream(itemData.mediaStreams[i])
                 if isStringEqual(chainLookupReturn(itemData.mediaStreams[i], "Language", invalid), preferredLanguage)
                     m.top.selectedAudioStreamIndex = i
                     m.global.queueManager.callFunc("setPreferredAudioTrackName", rokuTrackName)

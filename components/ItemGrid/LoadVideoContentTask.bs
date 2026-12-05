@@ -739,6 +739,7 @@ function FindPreferredAudioStream(streams as dynamic) as integer
     if isValid(preferredLanguage)
         for i = 0 to streams.Count() - 1
             if LCase(streams[i].Type) = "audio"
+                if isSecondaryAudioStream(streams[i]) then continue for
                 if firstAudioTrack < 0 then firstAudioTrack = i
 
                 if isStringEqual(chainLookupReturn(streams[i], "Language", invalid), preferredLanguage)
@@ -748,6 +749,14 @@ function FindPreferredAudioStream(streams as dynamic) as integer
         end for
     end if
 
-    ' User doesn't care, play the first track :-)
+    ' User doesn't care, play the first track (not a commentary) :-)
+    if firstAudioTrack < 0
+        for i = 0 to streams.Count() - 1
+            if LCase(streams[i].Type) = "audio" and not isSecondaryAudioStream(streams[i]) then return i
+        end for
+        for i = 0 to streams.Count() - 1
+            if LCase(streams[i].Type) = "audio" then return i
+        end for
+    end if
     return firstAudioTrack
 end function
