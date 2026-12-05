@@ -1763,22 +1763,6 @@ sub onDataReturnedEvent(msg)
         return
     end if
 
-    if isStringEqual(selectedPopupID, "seerrrequest")
-        if selectedPopupAction = 0 and isValid(params)
-            req = APIRequest("/HomeScreen/DiscoverRequest")
-            body = FormatJson({ UserId: m.global.session.user.id, MediaType: params.mediaType, MediaId: params.tmdbId })
-            result = postJson(req, body)
-            if isValid(result) and isValid(result.LookupCI("id"))
-                markTitleRequested(params.id, m.seerrRequestNode)
-                m.seerrRequestNode = invalid
-                m.global.sceneManager.callFunc("standardDialog", tr("Requested"), { data: ["<p>" + params.name + " " + tr("is waiting to download.") + "</p>"] })
-            else
-                m.global.sceneManager.callFunc("standardDialog", tr("Could not request"), { data: ["<p>" + tr("The server could not pass the request to Seerr.") + "</p>"] })
-            end if
-        end if
-        return
-    end if
-
     if isStringEqual(selectedPopupID, "confirmexit")
         if selectedPopupAction = 1
             m.scene.exit = true
@@ -2306,7 +2290,14 @@ sub offerSeerrRequest(selectedItem as object)
     if isTitleRequested(selectedItem)
         m.global.sceneManager.callFunc("standardDialog", name, { data: ["<p>" + tr("Already requested. It will appear in your library when it has downloaded.") + "</p>"] })
     else if parts.count() = 3
-        m.seerrRequestNode = selectedItem
-        m.global.sceneManager.callFunc("optionDialog", "seerrrequest", name, [tr("Not in your library yet. Download asks for it; it will not play until it arrives.")], [tr("Download"), tr("Cancel")], { id: selectedItem.id, tmdbId: Val(parts[2]), mediaType: parts[1], name: name })
+        ' HD or 4K, and for a show which seasons, as Seerr's own request sheet
+        dialog = CreateObject("roSGNode", "SeerrRequestDialog")
+        dialog.itemId = selectedItem.id
+        dialog.name = name
+        dialog.mediaType = parts[1]
+        dialog.tmdbId = Val(parts[2])
+        dialog.sourceNode = selectedItem
+        m.scene.appendChild(dialog)
+        dialog.callFunc("open")
     end if
 end sub

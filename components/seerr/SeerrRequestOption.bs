@@ -1,0 +1,30 @@
+import "pkg:/source/utils/misc.bs"
+
+sub init()
+    m.box = m.top.findNode("box")
+    m.label = m.top.findNode("label")
+    m.state = m.top.findNode("state")
+    m.buttonBack = m.top.findNode("buttonBack")
+end sub
+
+sub redraw()
+    item = m.top.itemContent
+    if not isValid(item) then return
+    m.label.text = item.title
+    m.state.text = item.stateText
+    isButton = isStringEqual(item.kind, "button")
+    m.buttonBack.visible = isButton
+    m.box.visible = not isButton
+    if isButton
+        m.label.translation = [0, 0]
+        m.label.width = 820
+        m.label.horizAlign = "center"
+    else
+        m.label.translation = [70, 0]
+        m.label.width = 480
+        m.label.horizAlign = "left"
+        m.box.uri = item.checked ? "pkg:/images/icons/checkboxChecked.png" : "pkg:/images/icons/checkboxUnchecked.png"
+    end if
+    m.label.color = item.blocked ? "0x777777FF" : "0xFFFFFFFF"
+    m.box.opacity = item.blocked ? 0.4 : 1.0
+end sub

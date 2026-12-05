@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="SeerrRequestTask" extends="Task">
+  <interface>
+    <!-- "load" (what can be requested) or "submit" (send the request) -->
+    <field id="mode" type="string" value="load" />
+    <field id="mediaType" type="string" />
+    <field id="tmdbId" type="integer" />
+    <field id="request" type="assocarray" />
+    <field id="details" type="assocarray" />
+    <field id="result" type="assocarray" />
+  </interface>
+</component>

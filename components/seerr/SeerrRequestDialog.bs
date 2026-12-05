@@ -1,0 +1,222 @@
+import "pkg:/source/enums/KeyCode.bs"
+import "pkg:/source/enums/TaskControl.bs"
+import "pkg:/source/utils/misc.bs"
+
+sub init()
+    m.list = m.top.findNode("options")
+    m.heading = m.top.findNode("heading")
+    m.subheading = m.top.findNode("subheading")
+    m.hint = m.top.findNode("hint")
+    m.list.observeField("itemSelected", "onOptionSelected")
+    m.details = invalid
+    m.is4k = false
+    m.selected = {}
+    m.done = false
+end sub
+
+sub open(_ = invalid as dynamic)
+    m.heading.text = m.top.name
+    m.subheading.text = tr("Checking what can be requested…")
+    m.hint.text = tr("Back to close")
+    showOptions([button(tr("Cancel"), "cancel")])
+    m.list.setFocus(true)
+
+    m.task = CreateObject("roSGNode", "SeerrRequestTask")
+    m.task.mode = "load"
+    m.task.mediaType = m.top.mediaType
+    m.task.tmdbId = m.top.tmdbId
+    m.task.observeField("details", "onDetailsLoaded")
+    m.task.control = TaskControl.RUN
+end sub
+
+function isTv() as boolean
+    return isStringEqual(m.top.mediaType, "tv")
+end function
+
+sub onDetailsLoaded()
+    m.details = m.task.details
+    if not isValid(m.details) or m.details.ok <> true
+        m.subheading.text = tr("Seerr can't be reached right now. Try again in a little while.")
+        showOptions([button(tr("Close"), "cancel")])
+        return
+    end if
+    resetSelection()
+    rebuild(0)
+end sub
+
+' A variant's state for the title (films) or a season (shows)
+function stateOf(entry as object) as string
+    return m.is4k ? entry.uhd : entry.hd
+end function
+
+sub resetSelection()
+    m.selected = {}
+    if not isTv() then return
+    for each season in m.details.seasons
+        if stateOf(season) = "" then m.selected[season.number.toStr()] = true
+    end for
+end sub
+
+function stateLabel(state as string) as string
+    if state = "available" then return tr("In your library")
+    if state = "partial" then return tr("Partly in your library")
+    if state = "requested" then return tr("Requested")
+    return ""
+end function
+
+sub rebuild(focusIndex as integer)
+    options = []
+    if m.details.can4k
+        options.push(option(tr("Ask for 4K"), "quality", m.is4k, false, ""))
+    end if
+
+    canRequest = true
+    if isTv()
+        requestable = 0
+        for each season in m.details.seasons
+            if stateOf(season) = "" then requestable++
+        end for
+        allTicked = requestable > 0 and m.selected.Count() = requestable
+        if m.details.partialSeasons and m.details.seasons.Count() > 1
+            options.push(option(tr("All seasons"), "all", allTicked, requestable = 0, ""))
+        end if
+        for each season in m.details.seasons
+            state = stateOf(season)
+            label = tr("Season") + " " + season.number.toStr() + " · " + season.episodes.toStr() + " " + tr("episodes")
+            ticked = m.selected.DoesExist(season.number.toStr())
+            options.push(option(label, "season", ticked or state <> "", state <> "" or not m.details.partialSeasons, stateLabel(state), season.number))
+        end for
+        canRequest = m.selected.Count() > 0
+        if requestable = 0
+            m.subheading.text = tr("Every season is already in your library or requested") + (m.details.can4k ? " (" + variantName() + ")." : ".")
+        else
+            m.subheading.text = tr("Pick the seasons to download") + (m.details.can4k ? ", " + tr("in") + " " + variantName() + "." : ".")
+        end if
+    else
+        state = stateOf(m.details)
+        canRequest = state = ""
+        if canRequest
+            m.subheading.text = tr("Not in your library yet. It will not play until it has downloaded") + (m.details.can4k ? " (" + variantName() + ")." : ".")
+        else
+            m.subheading.text = stateLabel(state) + (m.details.can4k ? " (" + variantName() + ")." : ".")
+        end if
+    end if
+
+    if canRequest then options.push(button(tr("Request"), "request"))
+    options.push(button(tr("Cancel"), "cancel"))
+    showOptions(options)
+    if focusIndex >= options.Count() then focusIndex = options.Count() - 1
+    m.list.jumpToItem = focusIndex
+    m.hint.text = tr("OK to tick or untick · Back to close")
+end sub
+
+function variantName() as string
+    return m.is4k ? "4K" : "HD"
+end function
+
+function option(title as string, kind as string, checked as boolean, blocked as boolean, stateText as string, number = 0 as integer) as object
+    return { title: title, kind: kind, checked: checked, blocked: blocked, stateText: stateText, number: number }
+end function
+
+function button(title as string, action as string) as object
+    return { title: title, kind: "button", action: action, checked: false, blocked: false, stateText: "", number: 0 }
+end function
+
+sub showOptions(options as object)
+    m.options = options
+    content = CreateObject("roSGNode", "ContentNode")
+    for each entry in options
+        node = content.createChild("ContentNode")
+        node.addFields({ kind: entry.kind, checked: entry.checked, blocked: entry.blocked, stateText: entry.stateText })
+        node.title = entry.title
+    end for
+    m.list.content = content
+end sub
+
+sub onOptionSelected()
+    index = m.list.itemSelected
+    if not isValid(m.options) or index < 0 or index >= m.options.Count() then return
+    entry = m.options[index]
+    if entry.kind = "button"
+        if entry.action = "request"
+            submit()
+        else
+            close()
+        end if
+        return
+    end if
+    if entry.blocked then return
+    if entry.kind = "quality"
+        m.is4k = not m.is4k
+        resetSelection()
+    else if entry.kind = "all"
+        if entry.checked
+            m.selected = {}
+        else
+            resetSelection()
+        end if
+    else if entry.kind = "season"
+        key = entry.number.toStr()
+        if m.selected.DoesExist(key)
+            m.selected.Delete(key)
+        else
+            m.selected[key] = true
+        end if
+    end if
+    rebuild(index)
+end sub
+
+sub submit()
+    seasons = []
+    for each key in m.selected
+        seasons.push(Val(key))
+    end for
+    m.subheading.text = tr("Requesting…")
+    showOptions([button(tr("Cancel"), "cancel")])
+    m.task = CreateObject("roSGNode", "SeerrRequestTask")
+    m.task.mode = "submit"
+    m.task.mediaType = m.top.mediaType
+    m.task.tmdbId = m.top.tmdbId
+    m.task.request = { is4k: m.is4k, seasons: seasons }
+    m.task.observeField("result", "onSubmitted")
+    m.task.control = TaskControl.RUN
+end sub
+
+sub onSubmitted()
+    result = m.task.result
+    if isValid(result) and result.ok = true
+        markTitleRequested(m.top.itemId, m.top.sourceNode)
+        m.subheading.text = tr("Requested. It will appear in your library when it has downloaded.")
+    else
+        m.subheading.text = tr("Seerr did not take the request. Try again in a little while.")
+    end if
+    m.hint.text = ""
+    showOptions([button(tr("Close"), "cancel")])
+end sub
+
+sub close()
+    if isValid(m.task) then m.task.control = TaskControl.STOP
+    m.list.setFocus(false)
+    m.top.visible = false
+    group = m.global.sceneManager.callFunc("getActiveScene")
+    if isValid(group)
+        if isValid(group.lastFocus)
+            group.lastFocus.setFocus(true)
+        else
+            group.setFocus(true)
+        end if
+    end if
+    m.top.closed = true
+    parent = m.top.getParent()
+    if isValid(parent) then parent.removeChild(m.top)
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = KeyCode.BACK
+        close()
+        return true
+    end if
+    ' Keep the remote inside the dialog
+    return key = KeyCode.LEFT or key = KeyCode.RIGHT or key = KeyCode.UP or key = KeyCode.DOWN or key = KeyCode.OPTIONS
+end function

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One line of the request dialog: a tick box and label, or a button -->
+<component name="SeerrRequestOption" extends="Group">
+  <children>
+    <Rectangle id="buttonBack" width="820" height="64" color="0x2A2A2AFF" visible="false" />
+    <Poster id="box" translation="[16, 14]" width="36" height="36" />
+    <Label id="label" translation="[70, 0]" width="560" height="64" vertAlign="center" font="font:SmallSystemFont" color="0xFFFFFFFF" />
+    <Label id="state" translation="[560, 0]" width="244" height="64" horizAlign="right" vertAlign="center" font="font:SmallestSystemFont" color="0xAAAAAAFF" />
+  </children>
+  <interface>
+    <field id="itemContent" type="node" onChange="redraw" />
+    <field id="width" type="float" />
+    <field id="height" type="float" />
+    <field id="focusPercent" type="float" />
+  </interface>
+</component>

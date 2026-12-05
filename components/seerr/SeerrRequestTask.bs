@@ -1,0 +1,93 @@
+import "pkg:/source/api/baserequest.bs"
+import "pkg:/source/api/seerr.bs"
+import "pkg:/source/utils/misc.bs"
+
+' Seerr's permission bits (server/lib/permissions.ts)
+const PERM_ADMIN = 2
+const PERM_REQUEST_4K = 1024
+const PERM_REQUEST_4K_MOVIE = 2048
+const PERM_REQUEST_4K_TV = 4096
+
+sub init()
+    m.top.functionName = "runTask"
+end sub
+
+sub runTask()
+    if isStringEqual(m.top.mode, "submit")
+        submitRequest()
+    else
+        loadDetails()
+    end if
+end sub
+
+' loadDetails: whether 4K can be asked for, and for a show each season with what already
+' covers it (in the library, or requested), separately for HD and 4K, as Seerr's own sheet.
+sub loadDetails()
+    isTv = isStringEqual(m.top.mediaType, "tv")
+    title = seerrRequest("GET", "/" + m.top.mediaType + "/" + m.top.tmdbId.toStr())
+    if not isValid(title)
+        m.top.details = { ok: false }
+        return
+    end if
+    settings = seerrRequest("GET", "/settings/public") ?? {}
+    me = seerrRequest("GET", "/auth/me") ?? {}
+    permissions = me.LookupCI("permissions") ?? 0
+    serviceOn = isTv ? settings.LookupCI("series4kEnabled") = true : settings.LookupCI("movie4kEnabled") = true
+    kindBit = isTv ? PERM_REQUEST_4K_TV : PERM_REQUEST_4K_MOVIE
+    allowed = (permissions and PERM_ADMIN) <> 0 or (permissions and PERM_REQUEST_4K) <> 0 or (permissions and kindBit) <> 0
+
+    info = title.LookupCI("mediaInfo") ?? {}
+    requests = info.LookupCI("requests") ?? []
+    details = {
+        ok: true,
+        can4k: serviceOn and allowed,
+        partialSeasons: settings.LookupCI("partialRequestsEnabled") <> false,
+        hd: variantState(info.LookupCI("status"), requests, false, -1),
+        uhd: variantState(info.LookupCI("status4k"), requests, true, -1),
+        seasons: []
+    }
+    if isTv
+        seasonInfo = {}
+        for each season in info.LookupCI("seasons") ?? []
+            seasonInfo[season.LookupCI("seasonNumber").toStr()] = season
+        end for
+        for each season in title.LookupCI("seasons") ?? []
+            number = season.LookupCI("seasonNumber") ?? 0
+            episodes = season.LookupCI("episodeCount") ?? 0
+            if number <= 0 or episodes <= 0 then continue for
+            known = seasonInfo.LookupCI(number.toStr()) ?? {}
+            details.seasons.push({
+                number: number,
+                episodes: episodes,
+                hd: variantState(known.LookupCI("status"), requests, false, number),
+                uhd: variantState(known.LookupCI("status4k"), requests, true, number)
+            })
+        end for
+    end if
+    m.top.details = details
+end sub
+
+' variantState: "" when it can be requested, else why not ("available", "partial", "requested").
+' A failed or declined request does not count, so it can be asked for again.
+function variantState(status as dynamic, requests as object, is4k as boolean, season as integer) as string
+    if status = 5 then return "available"
+    if status = 4 then return "partial"
+    for each request in requests
+        if (request.LookupCI("is4k") = true) <> is4k then continue for
+        requestStatus = request.LookupCI("status")
+        if requestStatus <> 1 and requestStatus <> 2 then continue for
+        if season < 0 then return "requested"
+        for each covered in request.LookupCI("seasons") ?? []
+            if covered.LookupCI("seasonNumber") = season then return "requested"
+        end for
+    end for
+    if (status = 2 or status = 3) and season >= 0 then return "requested"
+    return ""
+end function
+
+sub submitRequest()
+    body = { mediaType: m.top.mediaType, mediaId: m.top.tmdbId, is4k: m.top.request.is4k = true }
+    if isStringEqual(m.top.mediaType, "tv") then body.seasons = m.top.request.seasons
+    reply = seerrRequest("POST", "/request", body)
+    m.top.result = { ok: isValid(reply) and isValid(reply.LookupCI("id")) }
+end sub

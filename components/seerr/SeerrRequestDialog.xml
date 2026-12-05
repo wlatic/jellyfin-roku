@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Asks for a title through Seerr: HD or 4K, and for a show which seasons -->
+<component name="SeerrRequestDialog" extends="Group" initialFocus="options">
+  <children>
+    <Rectangle id="wash" color="0x000000DD" width="1920" height="1080" />
+    <Rectangle id="panel" color="0x161616FF" translation="[510, 120]" width="900" height="840" />
+    <Label id="heading" translation="[550, 150]" width="820" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
+    <Label id="subheading" translation="[550, 210]" width="820" wrap="true" maxLines="2" font="font:SmallestSystemFont" color="0xAAAAAAFF" />
+    <MarkupList
+      id="options"
+      translation="[550, 280]"
+      itemComponentName="SeerrRequestOption"
+      itemSize="[820, 64]"
+      itemSpacing="[0, 8]"
+      numRows="8"
+      vertFocusAnimationStyle="floatingFocus" />
+    <Label id="hint" translation="[550, 900]" width="820" font="font:SmallestSystemFont" color="0xAAAAAAFF" />
+  </children>
+  <interface>
+    <field id="itemId" type="string" />
+    <field id="name" type="string" />
+    <field id="mediaType" type="string" />
+    <field id="tmdbId" type="integer" />
+    <!-- The tile that opened the dialog: marked Requested once it succeeds -->
+    <field id="sourceNode" type="node" />
+    <field id="closed" type="boolean" alwaysNotify="true" />
+    <function name="open" />
+  </interface>
+</component>
