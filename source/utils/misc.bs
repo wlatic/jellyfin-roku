@@ -830,3 +830,18 @@ function isSecondaryAudioStream(stream as dynamic) as boolean
     ' "AD" as a whole word in capitals ("English AD", "(AD)")
     return CreateObject("roRegex", "\bAD\b", "").IsMatch(title.toStr())
 end function
+
+' showPosterPill: The small rounded tag in a poster's top-left corner (New episode, New season,
+' Requested), sized to its text, as the Android app's badges. Colour says what it means.
+sub showPosterPill(pill as object, text as string, color as string)
+    if not isValid(pill) then return
+    label = pill.findNode("newEpisodesText")
+    if not isValid(label) then return
+    label.width = 0
+    label.text = text
+    width = label.boundingRect().width + 24
+    label.width = width
+    pill.width = width
+    pill.blendColor = color
+    pill.visible = true
+end sub

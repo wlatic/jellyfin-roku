@@ -189,3 +189,31 @@ function seerrRequested(title as object) as boolean
     end for
     return false
 end function
+
+' seerrSearch: Films and shows matching a search that are not in the library, from Seerr, as
+' SearchData tiles (Download, or Requested once asked for).
+function seerrSearch(query as string, limit as integer) as object
+    found = []
+    data = seerrRequest("GET", "/search?query=" + query.EncodeUriComponent() + "&page=1")
+    if not isChainValid(data, "results") then return found
+    for each title in data.results
+        if found.count() >= limit then exit for
+        mediaType = title.LookupCI("mediaType") ?? ""
+        id = title.LookupCI("id")
+        if (mediaType <> "movie" and mediaType <> "tv") or not isValid(id) or seerrAvailable(title) then continue for
+        name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""
+        if inJellyfin(mediaType, id, name) then continue for
+        date = title.LookupCI("releaseDate") ?? title.LookupCI("firstAirDate") ?? ""
+        tmp = CreateObject("roSGNode", "SearchData")
+        tmp.id = "seerr-" + mediaType + "-" + id.toStr()
+        tmp.title = name
+        tmp.type = "SeerrTitle"
+        poster = title.LookupCI("posterPath")
+        if isValidAndNotEmpty(poster) then tmp.posterURL = "https://image.tmdb.org/t/p/w300" + poster
+        requested = seerrRequested(title)
+        tmp.SubTitle = requested ? tr("Requested") : tr("Download") + (Len(date) >= 4 ? " · " + Left(date, 4) : "")
+        tmp.json = { id: tmp.id, Name: name, Type: "SeerrTitle", requested: requested, UserData: { Played: false } }
+        found.push(tmp)
+    end for
+    return found
+end function

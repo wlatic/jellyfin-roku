@@ -120,6 +120,11 @@ sub itemContentChanged()
         if inArray([ItemType.MOVIE, ItemType.SERIES, ItemType.MUSICALBUM, ItemType.AUDIO, ItemType.PLAYLIST, ItemType.PROGRAM, ItemType.MUSICVIDEO], itemData.json.Type)
             m.itemTextExtra.text = itemData.SubTitle
         end if
+
+        ' Not in the library (search): Download, or Requested once asked for.
+        if isStringEqual(itemData.json.Type, "SeerrTitle")
+            m.itemTextExtra.text = isTitleRequested(itemData) ? tr("Requested") : itemData.SubTitle
+        end if
     end if
 
     m.itemIcon.uri = string.EMPTY
@@ -150,6 +155,8 @@ sub itemContentChanged()
         m.itemTextExtra.maxWidth = imageDimensions[0] - 16
 
         m.itemPoster.height = imageDimensions[1]
+        m.itemPoster.loadWidth = imageDimensions[0]
+        m.itemPoster.loadHeight = imageDimensions[1]
         m.backdrop.height = imageDimensions[1]
         m.posterText.height = imageDimensions[1] + 40
 

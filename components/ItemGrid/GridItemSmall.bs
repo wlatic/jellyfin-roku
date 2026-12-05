@@ -44,7 +44,6 @@ sub onHeightChanged()
     m.posterText.height = calculatedHeight
     m.title.translation = [0, calculatedHeight + 25]
     ' Bottom of the poster (the poster starts 23 down)
-    m.top.findNode("newEpisodesStrip").translation = [0, 23 + calculatedHeight - 24]
 end sub
 
 sub onWidthChanged()
@@ -55,8 +54,6 @@ sub onWidthChanged()
     m.title.maxWidth = m.top.width
     m.itemIcon.translation = [m.top.width, 10]
     m.playedIndicator.translation = [m.top.width - m.playedIndicator.width, 22]
-    m.top.findNode("newEpisodesStrip").width = m.top.width
-    m.top.findNode("newEpisodesText").width = m.top.width
 end sub
 
 sub itemContentChanged()
@@ -78,11 +75,13 @@ sub itemContentChanged()
     strip = m.top.findNode("newEpisodesStrip")
     label = invalid
     if isStringEqual(itemData.type, "Series") then label = chainLookupReturn(m.global, "newEpisodes." + (itemData.id ?? ""), invalid)
-    strip.color = "0xE50914FF"
-    if isStringEqual(itemData.type, "SeerrTitle") and isTitleRequested(itemData) then label = tr("Requested")
-    if isValidAndNotEmpty(label) and isStringEqual(itemData.type, "SeerrTitle") then strip.color = "0x2E7D32FF"
-    strip.visible = isValidAndNotEmpty(label)
-    if strip.visible then m.top.findNode("newEpisodesText").text = label
+    color = "0xE50914FF"
+    if isStringEqual(itemData.type, "SeerrTitle") and isTitleRequested(itemData)
+        label = tr("Requested")
+        color = "0x2E7D32FF"
+    end if
+    strip.visible = false
+    if isValidAndNotEmpty(label) then showPosterPill(strip, label, color)
     if not isValid(m.watchedContent) or not m.watchedContent.isSameNode(itemData)
         if isValid(m.watchedContent) then m.watchedContent.unobserveFieldScoped("json")
         itemData.observeFieldScoped("json", "itemContentChanged")

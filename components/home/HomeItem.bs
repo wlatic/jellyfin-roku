@@ -637,31 +637,15 @@ sub showNewEpisodesStrip(itemData as object)
         strip.visible = false
         return
     end if
-    strip.color = "0xE50914FF"
-    strip.width = m.itemPoster.width
-    strip.translation = [0, m.itemPoster.height - 24]
-    text = strip.findNode("newEpisodesText")
-    text.width = m.itemPoster.width
-    text.text = label
-    strip.visible = true
+    showPosterPill(strip, label, "0xE50914FF")
 end sub
 
 
 ' showBannerStrip: A coloured strip along the bottom of the poster (the new-episodes strip, reused)
 ' saying where a title stands, e.g. Requested.
 sub showBannerStrip(text as string, color as string)
-    strip = m.top.findNode("newEpisodesStrip")
-    if not isValid(strip) then return
-    ' Same strip as New episode / New season; only the colour says what it means.
-    strip.color = color
-    strip.width = m.itemPoster.width
-    strip.translation = [0, m.itemPoster.height - 24]
-    label = strip.findNode("newEpisodesText")
-    if isValid(label)
-        label.width = m.itemPoster.width
-        label.text = text
-    end if
-    strip.visible = true
+    ' Same tag as New episode / New season; only the colour says what it means.
+    showPosterPill(m.top.findNode("newEpisodesStrip"), text, color)
 end sub
 
 ' releaseText: "Out Dec 8" this year, "Out Dec 8, 2027" later, from an ISO date (YYYY-MM-DD).

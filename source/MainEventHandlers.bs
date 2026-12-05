@@ -793,18 +793,7 @@ sub onSelectedItemEvent(msg)
         else if isStringEqual(selectedItemType, "seerrtitle")
             ' Not in the library: offer to download it (a Seerr request through the server).
             stopLoadingSpinner()
-            ' The id is "seerr-<movie|tv>-<tmdb id>" (Home rows and the Explore view).
-            parts = selectedItem.id.split("-")
-            name = selectedItem.title
-            if not isValidAndNotEmpty(name) then name = selectedItem.labelText
-            if not isValidAndNotEmpty(name) then name = chainLookupReturn(selectedItem, "json.name", "")
-            if not isValidAndNotEmpty(name) then name = chainLookupReturn(selectedItem, "json.Name", "")
-            if isTitleRequested(selectedItem)
-                m.global.sceneManager.callFunc("standardDialog", name, { data: ["<p>" + tr("Already requested. It will appear in your library when it has downloaded.") + "</p>"] })
-            else if parts.count() = 3
-                m.seerrRequestNode = selectedItem
-                m.global.sceneManager.callFunc("optionDialog", "seerrrequest", name, [tr("Not in your library yet. Download asks for it; it will not play until it arrives.")], [tr("Download"), tr("Cancel")], { id: selectedItem.id, tmdbId: Val(parts[2]), mediaType: parts[1], name: name })
-            end if
+            offerSeerrRequest(selectedItem)
         else if isStringEqual(selectedItemType, "collectionfolder")
             onLibrarySelection(selectedItem)
         else if isStringEqual(selectedItemType, "boxset")
@@ -1417,6 +1406,15 @@ sub onSearch_valueEvent(msg)
     dialog.title = tr("Loading Search Data")
     m.scene.dialog = dialog
     results = SearchMedia(query)
+    ' Then films and shows the library does not have, from Seerr (Download tiles).
+    extra = seerrSearch(query, 20)
+    if extra.count() > 0
+        if type(results) = "roArray" then results = { Items: [] }
+        if not isValid(results.Items) then results.Items = []
+        items = results.Items
+        items.Append(extra)
+        results.Items = items
+    end if
     dialog.close = true
     options.itemData = results
     options.query = query
@@ -1426,7 +1424,10 @@ end sub
 sub onItemSelectedEvent(msg)
     startLoadingSpinner()
     node = getMsgPicker(msg)
-    if isStringEqual(node.type, ItemType.SERIES)
+    if isStringEqual(node.type, "SeerrTitle")
+        stopLoadingSpinner()
+        offerSeerrRequest(node)
+    else if isStringEqual(node.type, ItemType.SERIES)
         CreateSeriesDetailsGroup(node.id)
     else if isStringEqual(node.type, ItemType.MOVIE)
         CreateMovieDetailsGroup(node)
@@ -2291,5 +2292,21 @@ sub processLibraryItemPopup(selectedPopupButton as string, itemID as string, par
         end if
 
         return
+    end if
+end sub
+
+' offerSeerrRequest: A title not in the library (id "seerr-<movie|tv>-<tmdb id>", from Home rows,
+' Explore, More Like This or search): offers the download, or says it is already requested.
+sub offerSeerrRequest(selectedItem as object)
+    parts = selectedItem.id.split("-")
+    name = selectedItem.title
+    if not isValidAndNotEmpty(name) then name = selectedItem.labelText
+    if not isValidAndNotEmpty(name) then name = chainLookupReturn(selectedItem, "json.name", "")
+    if not isValidAndNotEmpty(name) then name = chainLookupReturn(selectedItem, "json.Name", "")
+    if isTitleRequested(selectedItem)
+        m.global.sceneManager.callFunc("standardDialog", name, { data: ["<p>" + tr("Already requested. It will appear in your library when it has downloaded.") + "</p>"] })
+    else if parts.count() = 3
+        m.seerrRequestNode = selectedItem
+        m.global.sceneManager.callFunc("optionDialog", "seerrrequest", name, [tr("Not in your library yet. Download asks for it; it will not play until it arrives.")], [tr("Download"), tr("Cancel")], { id: selectedItem.id, tmdbId: Val(parts[2]), mediaType: parts[1], name: name })
     end if
 end sub
