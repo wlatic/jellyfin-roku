@@ -4,7 +4,7 @@
     <LayoutGroup id="dropdownOptions" layoutDirection="horiz" itemSpacings="[15]">
       <LayoutGroup layoutDirection="vert" itemSpacings="[10]">
         <Text font="font:SmallSystemFont" text="Search" />
-        <Poster id="voiceBoxBackground" uri="pkg:/images/white.9.png" blendColor="#FFFFFF" height="75" width="335">
+        <Poster id="voiceBoxBackground" uri="pkg:/images/white.9.png" blendColor="#FFFFFF" height="75" width="290">
           <VoiceTextEditBox
             id="voiceBox"
             fontUri="font:SmallSystemFont"
@@ -14,7 +14,7 @@
             voiceEnabled="true"
             hintText="Press OK to type"
             visible="true"
-            width="335"
+            width="290"
             textColor="#777777"
             clearOnDownKey="false" />
         </Poster>
@@ -30,7 +30,7 @@
           focusIcon="pkg:/images/icons/dropdown-light.png"
           text=""
           height="75"
-          width="335" />
+          width="290" />
       </LayoutGroup>
       <LayoutGroup layoutDirection="vert" itemSpacings="[10]">
         <Text id="sortOrderLabel" font="font:SmallSystemFont" text="Sort Order" />
@@ -43,7 +43,7 @@
           focusIcon="pkg:/images/icons/dropdown-light.png"
           text=""
           height="75"
-          width="335" />
+          width="290" />
       </LayoutGroup>
       <LayoutGroup layoutDirection="vert" itemSpacings="[10]">
         <Text id="filterLabel" font="font:SmallSystemFont" text="TAB_FILTER" />
@@ -56,7 +56,7 @@
           focusIcon="pkg:/images/icons/dropdown-light.png"
           text=""
           height="75"
-          width="335" />
+          width="290" />
       </LayoutGroup>
       <LayoutGroup layoutDirection="vert" itemSpacings="[10]">
         <Text id="viewLabel" font="font:SmallSystemFont" text="TAB_VIEW" />
@@ -69,17 +69,18 @@
           focusIcon="pkg:/images/icons/dropdown-light.png"
           text=""
           height="75"
-          width="335" />
+          width="290" />
       </LayoutGroup>
       <LayoutGroup id="exploreGroup" layoutDirection="vert" itemSpacings="[10]" visible="false">
         <Text font="font:SmallSystemFont" text=" " />
         <TextButton
           id="exploreButton"
+          iconSide="right"
           fontSize="28"
-          padding="35"
+          padding="20"
           text="Explore"
           height="75"
-          width="220" />
+          width="230" />
       </LayoutGroup>
     </LayoutGroup>
   </children>
