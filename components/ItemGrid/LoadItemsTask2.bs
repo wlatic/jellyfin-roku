@@ -595,7 +595,7 @@ function loadFocusedExploreItems() as dynamic
                     mediaType = title.LookupCI("mediaType") ?? focus.kind
                     name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""
                     tmp = CreateObject("roSGNode", "MovieData")
-                    tmp.json = { id: "seerr-" + mediaType + "-" + key, name: name, UserData: { Played: false, IsFavorite: false } }
+                    tmp.json = seerrExploreJson("seerr-" + mediaType + "-" + key, name, title)
                     tmp.id = "seerr-" + mediaType + "-" + key
                     tmp.title = name
                     tmp.Type = "SeerrTitle"
@@ -609,6 +609,20 @@ function loadFocusedExploreItems() as dynamic
     if not reached then return invalid
     m.top.totalRecordCount = results.count()
     return results
+end function
+
+' seerrExploreJson: What an Explore tile carries for the details above the grid.
+function seerrExploreJson(id as string, name as string, title as object) as object
+    date = title.LookupCI("releaseDate") ?? title.LookupCI("firstAirDate") ?? ""
+    backdrop = title.LookupCI("backdropPath")
+    return {
+        id: id,
+        name: name,
+        Overview: title.LookupCI("overview") ?? "",
+        ProductionYear: Len(date) >= 4 ? Val(Left(date, 4)) : invalid,
+        SeerrBackdrop: isValidAndNotEmpty(backdrop) ? "https://image.tmdb.org/t/p/w1280" + backdrop : "",
+        UserData: { Played: false, IsFavorite: false }
+    }
 end function
 
 ' loadSeerrExploreItems: Explore for a movie or TV library: trending, popular and top rated from
@@ -641,7 +655,7 @@ function loadSeerrExploreItems() as dynamic
             seen[key] = true
             name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""
             tmp = CreateObject("roSGNode", "MovieData")
-            tmp.json = { id: "seerr-" + kind + "-" + key, name: name, UserData: { Played: false, IsFavorite: false } }
+            tmp.json = seerrExploreJson("seerr-" + kind + "-" + key, name, title)
             tmp.id = "seerr-" + kind + "-" + key
             tmp.title = name
             tmp.Type = "SeerrTitle"

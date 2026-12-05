@@ -1192,6 +1192,11 @@ sub onItemFocused()
     m.communityRatingGroup.visible = false
     m.criticRatingGroup.visible = false
 
+    if isStringEqual(m.view, "Explore")
+        showExploreDetails(getItemFocused())
+        return
+    end if
+
     if not isStringEqual(m.view, "presentation")
         return
     end if
@@ -1266,6 +1271,25 @@ sub onItemFocused()
             ' We have a poster image URL, request a new one at a higher resolution
             m.backdropImage@.changeImage(api.items.GetImageURL(focusedItem.id, "primary", 0, { "maxHeight": 700, "maxWidth": 1100 }))
         end if
+    end if
+end sub
+
+' showExploreDetails: The focused Explore title's name, year, overview and TMDB backdrop above the
+' grid (Explore tiles are not library items, so the usual details do not apply).
+sub showExploreDetails(focusedItem as dynamic)
+    if not isChainValid(focusedItem, "json") then return
+    itemData = focusedItem.json
+    SetName(itemData.name ?? string.EMPTY)
+    SetOverview(itemData.Overview ?? string.EMPTY)
+    SetProductionYear(isValid(itemData.ProductionYear) ? itemData.ProductionYear.toStr() : string.EMPTY)
+    setFieldText("runtime", string.EMPTY)
+    SetOfficialRating(string.EMPTY)
+    m.selectedItemName.text = itemData.name ?? string.EMPTY
+    m.selectedItemName.visible = true
+    if isValidAndNotEmpty(itemData.SeerrBackdrop)
+        m.backdropImage@.changeImage(itemData.SeerrBackdrop)
+    else
+        m.backdropImage@.clearImage()
     end if
 end sub
 
