@@ -259,7 +259,10 @@ sub loadItems()
     url = string.EMPTY
     favoriteViewAll = chainLookupReturn(m.top.metadata, "favoriteViewAll", false)
 
-    if favoriteViewAll
+    if isStringEqual(m.top.view, "Explore")
+        m.top.content = loadExploreItems()
+        return
+    else if favoriteViewAll
         data = loadFavoriteViewAllItems(params)
     else if m.top.ItemType = "LiveTV"
         url = "LiveTv/Channels"
@@ -540,3 +543,31 @@ sub loadItems()
     end if
     m.top.content = results
 end sub
+
+' loadExploreItems: Titles this library does not have yet, from the Home Screen Sections
+' plugin's Discover list for its kind (itemId: DiscoverMovies or DiscoverTV). Selecting one
+' offers Download (see onSelectedItemEvent).
+function loadExploreItems() as object
+    results = []
+    req = APIRequest("/HomeScreen/Section/" + m.top.itemId, { UserId: m.global.session.user.id })
+    if not isValid(req) then return results
+    resp = getJsonResponse(req)
+    if resp.code <> 200 or not isChainValid(resp.body, "Items") then return results
+
+    for each item in resp.body.Items
+        tmdb = chainLookupReturn(item, "ProviderIds.Jellyseerr", invalid)
+        if isValidAndNotEmpty(tmdb)
+            mediaType = item.LookupCI("SourceType") ?? "movie"
+            tmp = CreateObject("roSGNode", "JFContentItem")
+            tmp.id = "seerr-" + mediaType + "-" + tmdb
+            tmp.title = item.LookupCI("Name")
+            tmp.Type = "SeerrTitle"
+            poster = chainLookupReturn(item, "ProviderIds.JellyseerrPoster", "")
+            if isValidAndNotEmpty(poster) then tmp.posterUrl = m.global.session.server.url + poster
+            results.push(tmp)
+        end if
+    end for
+    m.top.totalRecordCount = results.count()
+    return results
+end function
+

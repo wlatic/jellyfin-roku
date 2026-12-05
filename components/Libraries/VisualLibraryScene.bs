@@ -323,7 +323,7 @@ sub loadInitialItems()
     m.dropdownOptionGroup@.setSortAscending(m.sortAscending)
 
     ' If view is not valid, use default view
-    if not inArray(["presentation", "grid", "Genres", "Episodes"], m.view) then m.view = "presentation"
+    if not inArray(["presentation", "grid", "Genres", "Episodes", "Explore"], m.view) then m.view = "presentation"
 
     if isValid(m.top.parentItem.parentFolder)
         if not inArray(["presentation", "grid"], m.view) then m.view = "presentation"
@@ -343,7 +343,11 @@ sub loadInitialItems()
         libraryID: m.top.parentItem.id
     }
 
-    if isStringEqual(m.view, "Genres")
+    if isStringEqual(m.view, "Explore")
+        ' Titles not in the library, from the server's Discover list for this kind.
+        m.loadItemsTask.view = "Explore"
+        m.loadItemsTask.itemId = isStringEqual(m.top.mediaType, ItemType.SERIES) ? "DiscoverTV" : "DiscoverMovies"
+    else if isStringEqual(m.view, "Genres")
         m.loadItemsTask.view = "Genres"
         m.loadItemsTask.genreIds = m.top.parentItem.id
         m.loadItemsTask.itemId = m.top.parentItem.parentFolder
@@ -669,6 +673,7 @@ function setMovieOptions() as object
 
     if not isStringEqual(m.top.mediaType, ItemType.MYLIST)
         options.views.push({ "Title": tr("Genres"), "Name": "Genres", "Track": { "description": tr("Genres") } })
+        options.views.push({ "Title": tr("Explore"), "Name": "Explore", "Track": { "description": tr("Explore") } })
     end if
 
     options.sort = [
@@ -803,7 +808,8 @@ function setSeriesOptions() as object
         { "Title": tr("Presentation"), "Name": "presentation", "Track": { "description": tr("Presentation") } },
         { "Title": tr("Grid"), "Name": "grid", "Track": { "description": tr("Grid") } },
         { "Title": tr("Genres"), "Name": "Genres", "Track": { "description": tr("Genres") } },
-        { "Title": tr("Episodes"), "Name": "Episodes", "Track": { "description": tr("Episodes") } }
+        { "Title": tr("Episodes"), "Name": "Episodes", "Track": { "description": tr("Episodes") } },
+        { "Title": tr("Explore"), "Name": "Explore", "Track": { "description": tr("Explore") } }
     ]
 
     options.sort = [

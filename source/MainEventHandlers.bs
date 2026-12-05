@@ -771,8 +771,13 @@ sub onSelectedItemEvent(msg)
         if isStringEqual(selectedItemType, "seerrtitle")
             ' Not in the library: offer to download it (a Seerr request through the server).
             stopLoadingSpinner()
-            info = selectedItem.json
-            m.global.sceneManager.callFunc("optionDialog", "seerrrequest", info.name, [tr("Not in your library yet. Download asks for it; it will not play until it arrives.")], [tr("Download"), tr("Cancel")], { id: info.id, tmdbId: info.tmdbId, mediaType: info.mediaType, name: info.name })
+            ' The id is "seerr-<movie|tv>-<tmdb id>" (Home rows and the Explore view).
+            parts = selectedItem.id.split("-")
+            name = selectedItem.title
+            if not isValidAndNotEmpty(name) then name = chainLookupReturn(selectedItem, "json.name", "")
+            if parts.count() = 3
+                m.global.sceneManager.callFunc("optionDialog", "seerrrequest", name, [tr("Not in your library yet. Download asks for it; it will not play until it arrives.")], [tr("Download"), tr("Cancel")], { id: selectedItem.id, tmdbId: Val(parts[2]), mediaType: parts[1], name: name })
+            end if
         else if isStringEqual(selectedItemType, "collectionfolder")
             onLibrarySelection(selectedItem)
         else if isStringEqual(selectedItemType, "boxset")
