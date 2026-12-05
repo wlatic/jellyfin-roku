@@ -38,6 +38,8 @@ sub Main (args as dynamic) as void
     m.global.addFields({ queueManager: CreateObject("roSGNode", "QueueManager") })
     m.global.addFields({ audioPlayer: CreateObject("roSGNode", "AudioPlayer") })
     m.global.addFields({ jumpTo: {} })
+    ' Series id -> New episode / New season label for shows the user watches
+    m.global.addFields({ newEpisodes: {} })
     m.global.addFields({ fallbackFont: {} })
 
     m.global.observeField("jumpTo", m.port)

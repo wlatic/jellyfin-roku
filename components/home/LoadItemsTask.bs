@@ -105,6 +105,153 @@ function loadLatestMedia() as object
     return results
 end function
 
+' loadNewEpisodes: Series id -> label for shows the user watches (at least one episode watched)
+' that have episodes after the last one watched, added in the last 14 days. Shows never started
+' get nothing.
+function loadNewEpisodes() as object
+    found = {}
+    userId = m.global.session.user.id
+    base = { userId: userId, Recursive: true, IncludeItemTypes: "Episode", EnableImages: false }
+
+    playedParams = { SortBy: "DatePlayed", SortOrder: "Descending", Limit: 2000, IsPlayed: true, EnableUserData: false }
+    playedParams.Append(base)
+    req = APIRequest("/Items", playedParams)
+    if not isValid(req) then return found
+    played = getJsonResponse(req)
+    if played.code <> 200 or not isChainValid(played.body, "Items") then return found
+
+    ' Furthest watched (season, episode) per series, as season * 10000 + episode
+    watchedUpTo = {}
+    for each episode in played.body.Items
+        series = episode.LookupCI("SeriesId")
+        if isValidAndNotEmpty(series)
+            at = (episode.LookupCI("ParentIndexNumber") ?? 0) * 10000 + (episode.LookupCI("IndexNumber") ?? 0)
+            if not watchedUpTo.DoesExist(series) or at > watchedUpTo[series] then watchedUpTo[series] = at
+        end if
+    end for
+
+    recentParams = { SortBy: "DateCreated", SortOrder: "Descending", Limit: 400, IsPlayed: false, Fields: "DateCreated" }
+    recentParams.Append(base)
+    req = APIRequest("/Items", recentParams)
+    if not isValid(req) then return found
+    recent = getJsonResponse(req)
+    if recent.code <> 200 or not isChainValid(recent.body, "Items") then return found
+
+    now = CreateObject("roDateTime")
+    since = now.AsSeconds() - 14 * 24 * 60 * 60
+    counts = {}
+    newSeason = {}
+    for each episode in recent.body.Items
+        added = CreateObject("roDateTime")
+        added.FromISO8601String(episode.LookupCI("DateCreated") ?? "")
+        if added.AsSeconds() < since then exit for
+
+        series = episode.LookupCI("SeriesId")
+        season = episode.LookupCI("ParentIndexNumber") ?? 0
+        if isValidAndNotEmpty(series) and watchedUpTo.DoesExist(series) and season > 0
+            at = season * 10000 + (episode.LookupCI("IndexNumber") ?? 0)
+            upTo = watchedUpTo[series]
+            if at > upTo
+                counts[series] = (counts[series] ?? 0) + 1
+                startsNewSeason = season > Int(upTo / 10000)
+                newSeason[series] = (newSeason[series] ?? true) and startsNewSeason
+            end if
+        end if
+    end for
+
+    for each series in counts
+        if newSeason[series]
+            found[series] = tr("New season")
+        else if counts[series] > 1
+            found[series] = counts[series].toStr() + " " + tr("new episodes")
+        else
+            found[series] = tr("New episode")
+        end if
+    end for
+    return found
+end function
+
+' loadHomeScreenSections: The user's rows from the Home Screen Sections server plugin, in order.
+' Returns an empty array when the plugin is not installed or not enabled for the user, so the
+' caller can fall back to the built-in rows. Rows the app draws itself (Continue Watching, Next Up,
+' libraries, Live TV) and rows of titles not yet in the library are left out.
+function loadHomeScreenSections() as object
+    results = []
+    req = APIRequest("/HomeScreen/Sections", { UserId: m.global.session.user.id })
+    if not isValid(req) then return results
+    resp = getJsonResponse(req)
+    if resp.code <> 200 or not isChainValid(resp.body, "Items") then return results
+
+    skipped = {
+        "mymedia": true, "mymediasmall": true, "continuewatching": true, "nextup": true,
+        "continuewatchingnextup": true, "livetv": true, "upcomingmusic": true, "upcomingbooks": true,
+        "upcomingshows": true, "upcomingmovies": true, "discovermovies": true, "discovertv": true,
+        "myjellyseerrrequests": true
+    }
+
+    for each section in resp.body.Items
+        name = section.LookupCI("Section")
+        if isValidAndNotEmpty(name) and not skipped.DoesExist(LCase(name))
+            title = section.LookupCI("DisplayText")
+            if not isValidAndNotEmpty(title) then title = name
+            tmp = CreateObject("roSGNode", "HomeData")
+            tmp.json = {
+                section: name,
+                title: title,
+                additionalData: section.LookupCI("AdditionalData"),
+                viewMode: section.LookupCI("ViewMode")
+            }
+            results.push(tmp)
+        end if
+    end for
+
+    return results
+end function
+
+' loadHomeScreenSection: One Home Screen Sections row's items (metadata.section, metadata.additionalData).
+function loadHomeScreenSection() as object
+    results = []
+    section = chainLookupReturn(m.top, "metadata.section", "")
+    if not isValidAndNotEmpty(section) then return results
+
+    params = { UserId: m.global.session.user.id }
+    additionalData = chainLookupReturn(m.top, "metadata.additionalData", "")
+    if isValidAndNotEmpty(additionalData) then params.AdditionalData = additionalData
+
+    req = APIRequest("/HomeScreen/Section/" + section, params)
+    if not isValid(req) then return results
+    resp = getJsonResponse(req)
+    if resp.code <> 200 or not isChainValid(resp.body, "Items") then return results
+
+    for each item in resp.body.Items
+        ' Titles the plugin pulls from Seerr are not in the library; requests come later.
+        if isValidAndNotEmpty(item.LookupCI("Id")) and not isChainValid(item, "ProviderIds.Jellyseerr")
+            tmp = CreateObject("roSGNode", "HomeData")
+            json = {
+                id: item.LookupCI("Id"),
+                name: item.LookupCI("Name"),
+                Type: item.LookupCI("Type"),
+                CollectionType: item.LookupCI("CollectionType"),
+                OfficialRating: item.LookupCI("OfficialRating"),
+                ProductionYear: item.LookupCI("ProductionYear"),
+                SeriesName: item.LookupCI("SeriesName"),
+                SeriesId: item.LookupCI("SeriesId"),
+                SeasonId: item.LookupCI("SeasonId"),
+                ParentIndexNumber: item.LookupCI("ParentIndexNumber"),
+                IndexNumber: item.LookupCI("IndexNumber"),
+                ChildCount: item.LookupCI("ChildCount"),
+                Status: item.LookupCI("Status"),
+                UserData: item.LookupCI("UserData")
+            }
+            json.Append(ItemImageFields(item))
+            tmp.json = json
+            results.push(tmp)
+        end if
+    end for
+
+    return results
+end function
+
 function loadContinueWatching() as object
     results = []
 
@@ -800,6 +947,22 @@ end function
 sub loadItems()
     if not isValidAndNotEmpty(m.global.session.user.id)
         m.top.content = []
+        return
+    end if
+
+    if isStringEqual(m.top.itemsToLoad, "newEpisodes")
+        m.global.newEpisodes = loadNewEpisodes()
+        m.top.content = []
+        return
+    end if
+
+    if isStringEqual(m.top.itemsToLoad, "hssSections")
+        m.top.content = loadHomeScreenSections()
+        return
+    end if
+
+    if isStringEqual(m.top.itemsToLoad, "hssSection")
+        m.top.content = loadHomeScreenSection()
         return
     end if
 

@@ -83,6 +83,10 @@ sub itemContentChanged()
     localGlobal = m.global
     itemDataType = isValid(itemData.type) ? LCase(itemData.type) : ""
 
+    ' Tiles are reused while scrolling: only a show's own data may show the strip.
+    newEpisodesStrip = m.top.findNode("newEpisodesStrip")
+    if isValid(newEpisodesStrip) then newEpisodesStrip.visible = false
+
     if isValid(m.playedIndicator)
         m.playedIndicator.data = {
             showWatchedCheckmark: not isStringEqual(itemDataType, ItemType.AUDIO),
@@ -345,6 +349,7 @@ end sub
 
 sub displaySeriesInfo(itemData as object)
     m.itemText.text = itemData.name
+    showNewEpisodesStrip(itemData)
 
     if itemData.usePoster
         m.itemPoster.uri = itemData.imageWidth = 180 ? itemData.posterURL : itemData.widePosterURL
@@ -581,3 +586,22 @@ sub onPosterLoadStatusChanged()
         m.itemIcon.visible = true
     end if
 end sub
+
+' showNewEpisodesStrip: Red strip along the bottom of a show's poster when episodes after the
+' last one watched have arrived (see loadNewEpisodes).
+sub showNewEpisodesStrip(itemData as object)
+    strip = m.top.findNode("newEpisodesStrip")
+    if not isValid(strip) then return
+    label = chainLookupReturn(m.global, "newEpisodes." + (itemData.json.id ?? ""), invalid)
+    if not isValidAndNotEmpty(label)
+        strip.visible = false
+        return
+    end if
+    strip.width = m.itemPoster.width
+    strip.translation = [0, m.itemPoster.height - 30]
+    text = strip.findNode("newEpisodesText")
+    text.width = m.itemPoster.width
+    text.text = label
+    strip.visible = true
+end sub
+

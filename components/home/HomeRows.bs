@@ -83,6 +83,11 @@ sub processUserSections()
     m.expectedRowCount = 0 ' the favorites row is hardcoded to always show atm
     m.processedRowCount = 0
 
+    ' Refresh the New episode / New season labels for show posters
+    newEpisodesTask = createObject("roSGNode", "LoadItemsTask")
+    newEpisodesTask.itemsToLoad = "newEpisodes"
+    newEpisodesTask.control = TaskControl.RUN
+
     sessionUser = m.global.session.user
 
     ' calculate expected row count by processing homesections
@@ -363,6 +368,96 @@ end sub
 sub createLatestInRows()
     ' Ensure we have data
     if not isValidAndNotEmpty(m.libraryData) then return
+
+    ' Rows from the Home Screen Sections server plugin take this place when it is set up;
+    ' otherwise the built-in Recently Added rows are used.
+    hssSections = createObject("roSGNode", "LoadItemsTask")
+    hssSections.itemsToLoad = "hssSections"
+    hssSections.observeField("content", "onHomeScreenSectionsLoaded")
+    hssSections.control = TaskControl.RUN
+end sub
+
+' onHomeScreenSectionsLoaded: Builds one row per Home Screen Sections row, or falls back to
+' the Recently Added rows when the plugin returns nothing.
+sub onHomeScreenSectionsLoaded(msg)
+    node = msg.getRoSGNode()
+    node.unobserveField("content")
+    sections = msg.GetData()
+    node.content = []
+
+    if not isValidAndNotEmpty(sections)
+        createLibraryLatestRows()
+        return
+    end if
+
+    ' The row count expected for this section was the Recently Added rows; swap in ours.
+    for each lib in m.filteredLatest
+        if not isStringEqual(lib.collectionType, "boxsets") and not isStringEqual(lib.collectionType, "livetv") and not isStringEqual(lib.json.CollectionType, "Program")
+            m.expectedRowCount--
+        end if
+    end for
+    m.expectedRowCount += sections.count()
+
+    for each section in sections
+        info = section.json
+        imagesize = homeRowItemSizes.MOVIE_POSTER
+        if isStringEqual(info.viewMode, "Landscape") then imagesize = homeRowItemSizes.WIDE_POSTER
+
+        if not sectionExists(info.title)
+            placeholder = m.top.content.CreateChild("HomeRow")
+            placeholder.title = info.title
+            placeholder.imageWidth = imagesize[0]
+            placeholder.cursorSize = imagesize
+        end if
+
+        loadRow = createObject("roSGNode", "LoadItemsTask")
+        loadRow.itemsToLoad = "hssSection"
+        loadRow.metadata = { title: info.title, section: info.section, additionalData: info.additionalData, viewMode: info.viewMode }
+        loadRow.observeField("content", "updateHomeScreenSectionItems")
+        loadRow.control = TaskControl.RUN
+    end for
+end sub
+
+' updateHomeScreenSectionItems: Fills (or removes, when empty) one Home Screen Sections row.
+sub updateHomeScreenSectionItems(msg)
+    m.processedRowCount++
+    itemData = msg.GetData()
+    node = msg.getRoSGNode()
+    node.unobserveField("content")
+    node.content = []
+    sectionName = node.metadata.title
+
+    if not isValidAndNotEmpty(itemData)
+        removeHomeSection(sectionName)
+        setRowItemSize()
+        return
+    end if
+
+    landscape = isStringEqual(node.metadata.viewMode, "Landscape")
+    imagesize = landscape ? homeRowItemSizes.WIDE_POSTER : homeRowItemSizes.MOVIE_POSTER
+
+    row = CreateObject("roSGNode", "HomeRow")
+    row.title = sectionName
+    row.imageWidth = imagesize[0]
+    row.cursorSize = imagesize
+    row.usePoster = not landscape
+
+    for each item in itemData
+        item.usePoster = row.usePoster
+        item.imageWidth = row.imageWidth
+        row.appendChild(item)
+    end for
+
+    if sectionExists(sectionName)
+        m.top.content.replaceChild(row, getSectionIndex(sectionName))
+    else
+        m.top.content.insertChild(row, getOriginalSectionIndex("latestmedia"))
+    end if
+    setRowItemSize()
+end sub
+
+' createLibraryLatestRows: The built-in Recently Added row for each library.
+sub createLibraryLatestRows()
 
     ' create a Recently Added in row for each library
     for each lib in m.filteredLatest
