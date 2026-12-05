@@ -2,6 +2,17 @@
 <component name="DropdownMenuRow" extends="Group">
   <children>
     <LayoutGroup id="dropdownOptions" layoutDirection="horiz" itemSpacings="[15]">
+      <LayoutGroup id="exploreGroup" layoutDirection="vert" itemSpacings="[10]" visible="false">
+        <Text font="font:SmallSystemFont" text=" " />
+        <TextButton
+          id="exploreButton"
+          iconSide="right"
+          fontSize="28"
+          padding="20"
+          text="Explore"
+          height="75"
+          width="230" />
+      </LayoutGroup>
       <LayoutGroup layoutDirection="vert" itemSpacings="[10]">
         <Text font="font:SmallSystemFont" text="Search" />
         <Poster id="voiceBoxBackground" uri="pkg:/images/white.9.png" blendColor="#FFFFFF" height="75" width="290">
@@ -70,17 +81,6 @@
           text=""
           height="75"
           width="290" />
-      </LayoutGroup>
-      <LayoutGroup id="exploreGroup" layoutDirection="vert" itemSpacings="[10]" visible="false">
-        <Text font="font:SmallSystemFont" text=" " />
-        <TextButton
-          id="exploreButton"
-          iconSide="right"
-          fontSize="28"
-          padding="20"
-          text="Explore"
-          height="75"
-          width="230" />
       </LayoutGroup>
     </LayoutGroup>
   </children>

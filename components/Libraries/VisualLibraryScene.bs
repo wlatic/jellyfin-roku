@@ -127,6 +127,7 @@ sub onReturnData()
 end sub
 
 sub init()
+    m.exploreActive = false
     m.favoritesOptionText = tr("Add To Favorites")
     m.showOptionMenu = false
 
@@ -325,6 +326,8 @@ sub loadInitialItems()
 
     ' If view is not valid, use default view (Explore is never the opening view)
     if not inArray(["presentation", "grid", "Genres", "Episodes"], m.view) then m.view = "presentation"
+    ' ...but a reload while Explore is showing stays on it.
+    if m.exploreActive = true then m.view = "Explore"
 
     ' Explore button on the top bar for movie and TV libraries (not genre folders)
     m.dropdownOptionGroup.showExplore = inArray([ItemType.MOVIE, ItemType.SERIES], LCase(m.top.mediaType ?? "")) and not isValid(m.top.parentItem.parentFolder) and not isStringEqual(getCollectionType(), ItemType.BOXSET)
@@ -1399,7 +1402,7 @@ sub resetDropdownsToDefaultState()
     set_user_setting("display." + m.top.parentItem.Id + ".filter", m.filter)
     set_user_setting("display." + m.top.parentItem.Id + ".filterOptions", FormatJson(m.filterOptions))
 
-    if not isStringEqual(m.view, "Genres")
+    if not isStringEqual(m.view, "Genres") and not isStringEqual(m.view, "Explore")
         set_user_setting(`display.${m.top.mediaType}library.defaultview`, m.view)
     end if
 
@@ -1592,6 +1595,8 @@ sub onViewChange(viewChoice)
     end if
 
     m.view = viewChoice.LookupCI("name")
+    ' Explore is not saved, so the reload below must be told to stay on it.
+    m.exploreActive = isStringEqual(m.view, "Explore")
     m.dropdownOptionGroup@.setText("viewButton", tr(viewChoice.LookupCI("title")))
 
     ' Explore is reached from its button; the library keeps opening in its usual view.
@@ -1919,6 +1924,7 @@ sub onExploreToggle()
         m.viewBeforeExplore = m.view
         onViewChange({ name: "Explore", title: "Explore" })
     end if
-    m.dropdownOptionGroup@.setFocus("exploreButton", true)
+    ' The posters take the remote after the switch; the button must not stay highlighted.
+    m.dropdownOptionGroup@.setFocus("exploreButton", false)
 end sub
 
