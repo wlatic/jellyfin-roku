@@ -15,7 +15,8 @@ const SEERR_RETRY_SECONDS = 600
 ' Remember the Seerr address the server reports (ProviderIds.JellyseerrRoot).
 ' seerrBaseUrl: Seerr's address, found once per task. First the address saved in the user's
 ' Jellyfin display preferences (plezy-library-rows, key "seerr:url"), which can point at an
-' address this network can reach; then the one Home Screen Sections names on its Discover items.
+' address this network can reach (or "seerr:proxy", the Media Stack's seerr-proxy, which needs no
+' Seerr sign-in); then the one Home Screen Sections names on its Discover items.
 function seerrBaseUrl() as dynamic
     if isValidAndNotEmpty(m.seerrBase) then return m.seerrBase
     userId = m.global.session.user.id
@@ -25,7 +26,15 @@ function seerrBaseUrl() as dynamic
     if isValid(req)
         resp = getJsonResponse(req)
         if resp.code = 200
-            saved = chainLookupReturn(resp.body, "CustomPrefs", {}).LookupCI("seerr:url")
+            prefs = chainLookupReturn(resp.body, "CustomPrefs", {})
+            ' The Media Stack's seerr-proxy takes this Roku's Jellyfin sign-in directly (no Seerr session)
+            proxy = prefs.LookupCI("seerr:proxy")
+            if isValidAndNotEmpty(proxy)
+                m.seerrProxy = true
+                m.seerrBase = proxy
+                return proxy
+            end if
+            saved = prefs.LookupCI("seerr:url")
             if isValidAndNotEmpty(saved)
                 m.seerrBase = saved
                 return saved
@@ -50,6 +59,13 @@ end function
 
 ' One Seerr call. Signs in when there is no session or Seerr rejects it, once.
 function seerrRequest(method as string, path as string, body = invalid as dynamic) as dynamic
+    if not isValidAndNotEmpty(seerrBaseUrl()) then return invalid
+    if m.seerrProxy = true
+        resp = seerrSend(method, path, body, invalid)
+        print "[Seerr] proxy " + method + " " + path + " -> " + resp.code.toStr()
+        if resp.code >= 200 and resp.code < 300 then return resp.body
+        return invalid
+    end if
     for attempt = 1 to 2
         cookie = registry_read(SEERR_COOKIE_KEY, m.global.session.user.id)
         if not isValidAndNotEmpty(cookie)
@@ -91,6 +107,7 @@ function seerrSend(method as string, path as string, body as dynamic, cookie as 
     end if
     req.AddHeader("Accept", "application/json")
     if isValidAndNotEmpty(cookie) then req.AddHeader("Cookie", cookie)
+    if m.seerrProxy = true then req.AddHeader("Authorization", "MediaBrowser Token=""" + m.global.session.user.authToken + """")
     port = CreateObject("roMessagePort")
     req.SetMessagePort(port)
     req.RetainBodyOnError(true)
