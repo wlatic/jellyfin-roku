@@ -7,7 +7,7 @@
 -->
 <component name="SideMenu" extends="Group">
   <children>
-    <Rectangle id="scrim" width="1920" height="1080" color="0x000000FF" opacity="0" />
+    <Rectangle id="scrim" width="2000" height="1080" color="0x000000FF" opacity="0" />
     <Rectangle id="panel" width="96" height="1080" color="0x08080CFF" opacity="0.55" />
     <Poster id="pill" uri="pkg:/images/pill.9.png" visible="false" />
     <Group id="rows" />

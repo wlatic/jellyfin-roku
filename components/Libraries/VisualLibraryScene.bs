@@ -127,9 +127,17 @@ sub onReturnData()
     end if
 end sub
 
+const LIBRARY_RAIL_SHIFT = 60
+
 sub init()
     m.sideMenu = m.top.findNode("sideMenu")
     m.sideMenu.observeField("closed", "onSideMenuClosed")
+    ' Room for the side menu's rail: the whole page moves right and the menu moves back to the edge.
+    ' The A-Z strip hides further left so it does not show through the rail.
+    m.top.translation = [LIBRARY_RAIL_SHIFT, 0]
+    m.sideMenu.translation = [-LIBRARY_RAIL_SHIFT, 0]
+    alphaHide = m.top.findNode("displayTranslation")
+    if isValid(alphaHide) then alphaHide.keyValue = [[50, 100], [-200, 100]]
     m.exploreActive = false
     m.favoritesOptionText = tr("Add To Favorites")
     m.showOptionMenu = false
