@@ -237,6 +237,10 @@ sub onJumpToEvent(msg)
         stopLoadingSpinner()
     end if
 
+    if isStringEqual(jumpToData.selectiontype, "sidemenu")
+        onSideMenuChoice(jumpToData)
+    end if
+
     if isStringEqual(jumpToData.selectiontype, "settings")
         startLoadingSpinner()
         m.global.sceneManager.callFunc("settings")
@@ -2299,5 +2303,29 @@ sub offerSeerrRequest(selectedItem as object)
         dialog.sourceNode = selectedItem
         m.scene.appendChild(dialog)
         dialog.callFunc("open")
+    end if
+end sub
+
+' onSideMenuChoice: Home, a library or the user menu from the side menu. Goes back to Home
+' first, so Back from a library opened here returns Home rather than to the last page.
+sub onSideMenuChoice(choice as object)
+    sceneManager = m.global.sceneManager
+    while sceneManager.callFunc("getSceneCount") > 1 and not sceneManager.callFunc("getActiveScene").isSubType("Home")
+        sceneManager.callFunc("popScene")
+    end while
+    home = sceneManager.callFunc("getActiveScene")
+    if not isValid(home) or not home.isSubType("Home") then return
+
+    if isStringEqual(choice.LookupCI("target"), "library") and isValid(choice.LookupCI("library"))
+        onLibrarySelection(choice.library)
+    else if isStringEqual(choice.LookupCI("target"), "user")
+        ' Change user, change server, sign out and profile, as the user button used to open
+        panel = home.findNode("options")
+        panel.visible = true
+        panel.findNode("panelList").setFocus(true)
+    else
+        homeRows = home.findNode("homeRows")
+        homeRows.setFocus(true)
+        home.lastFocus = homeRows
     end if
 end sub

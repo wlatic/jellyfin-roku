@@ -1,0 +1,198 @@
+import "pkg:/source/utils/misc.bs"
+import "pkg:/source/enums/ColorPalette.bs"
+import "pkg:/source/enums/KeyCode.bs"
+
+const SIDE_MENU_FONT = "pkg:/fonts/SideMenuIcons.ttf"
+const RAIL_WIDTH = 96
+const OPEN_WIDTH = 400
+const FIRST_ROW_Y = 190
+const ROW_HEIGHT = 78
+
+sub init()
+    m.panel = m.top.findNode("panel")
+    m.scrim = m.top.findNode("scrim")
+    m.pill = m.top.findNode("pill")
+    m.rows = m.top.findNode("rows")
+    m.index = 0
+    m.cursor = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
+
+    m.entries = [
+        { id: "user", glyph: &hE0B3, label: m.global.session.user.name ?? tr("Profile") },
+        { id: "search", glyph: &hE0DB, label: tr("Search") },
+        { id: "home", glyph: &hE07E, label: tr("Home") }
+    ]
+    m.settingsEntry = { id: "settings", glyph: &hE0DD, label: tr("Settings") }
+    ' If the screen under it takes focus (a load finishing), the menu closes rather than stay drawn
+    m.top.observeField("focusedChild", "onFocusMoved")
+    build()
+
+    m.librariesTask = CreateObject("roSGNode", "LoadItemsTask")
+    m.librariesTask.itemsToLoad = "libraries"
+    m.librariesTask.observeField("content", "onLibrariesLoaded")
+    m.librariesTask.control = "RUN"
+end sub
+
+sub onLibrariesLoaded()
+    libraries = m.librariesTask.content
+    m.librariesTask.unobserveField("content")
+    if not isValid(libraries) then libraries = []
+    m.entries = [m.entries[0], m.entries[1], m.entries[2]]
+    for each library in libraries
+        json = library.json
+        if isValid(json)
+            m.entries.push({ id: "lib", libraryId: json.LookupCI("id") ?? "", glyph: libraryGlyph(json.LookupCI("CollectionType")), label: json.LookupCI("name") ?? "", library: library })
+        end if
+    end for
+    build()
+end sub
+
+' libraryGlyph: the icon for a library, by its type (the Android app's defaults).
+function libraryGlyph(collectionType as dynamic) as integer
+    kind = LCase(collectionType ?? "")
+    if kind = "movies" then return &hE09E
+    if kind = "tvshows" then return &hE10C
+    if kind = "boxsets" then return &hE03E
+    if kind = "music" then return &hE0A4
+    if kind = "mylist" then return &hE01C
+    if kind = "livetv" then return &hE094
+    if kind = "homevideos" or kind = "photos" then return &hE0B7
+    if kind = "books" then return &hE08E
+    if kind = "playlists" then return &hE0C4
+    return &hE066
+end function
+
+sub build()
+    m.rows.removeChildrenIndex(m.rows.getChildCount(), 0)
+    m.all = []
+    for each entry in m.entries
+        m.all.push(entry)
+    end for
+    m.all.push(m.settingsEntry)
+
+    ' The user sits on its own at the top; the rest share the height below it
+    rowHeight = ROW_HEIGHT
+    room = 1040 - FIRST_ROW_Y
+    if (m.all.count() - 1) * rowHeight > room then rowHeight = room \ (m.all.count() - 1)
+
+    for i = 0 to m.all.count() - 1
+        y = i = 0 ? 60 : FIRST_ROW_Y + (i - 1) * rowHeight
+        row = m.rows.createChild("Group")
+        row.translation = [0, y]
+        icon = row.createChild("Label")
+        font = CreateObject("roSGNode", "Font")
+        font.uri = SIDE_MENU_FONT
+        font.size = 40
+        icon.font = font
+        icon.text = Chr(m.all[i].glyph)
+        icon.translation = [24, 0]
+        icon.width = 48
+        icon.height = 64
+        icon.horizAlign = "center"
+        icon.vertAlign = "center"
+        name = row.createChild("Label")
+        name.text = m.all[i].label
+        name.font = "font:SmallSystemFont"
+        name.translation = [100, 0]
+        name.width = OPEN_WIDTH - 130
+        name.height = 64
+        name.vertAlign = "center"
+        m.all[i].y = y
+    end for
+    paint()
+end sub
+
+function isCurrent(entry as object) as boolean
+    current = m.top.current ?? ""
+    if entry.id = "lib" then return isStringEqual(entry.libraryId, current)
+    return entry.id = "home" and current = "home"
+end function
+
+sub paint()
+    if not isValid(m.all) then return
+    isOpen = m.top.expanded
+    m.top.visible = isOpen or m.top.railShown
+    m.panel.width = isOpen ? OPEN_WIDTH : RAIL_WIDTH
+    m.panel.opacity = isOpen ? 1 : 0.55
+    m.scrim.opacity = isOpen ? 0.45 : 0
+
+    for i = 0 to m.all.count() - 1
+        row = m.rows.getChild(i)
+        if isValid(row)
+            icon = row.getChild(0)
+            name = row.getChild(1)
+            name.visible = isOpen
+            focused = isOpen and i = m.index
+            if focused
+                icon.color = "0xFFFFFFFF"
+                name.color = "0xFFFFFFFF"
+            else if isCurrent(m.all[i])
+                icon.color = m.cursor
+                name.color = "0xFFFFFFFF"
+            else
+                icon.color = "0xFFFFFFB0"
+                name.color = "0xFFFFFFB0"
+            end if
+        end if
+    end for
+
+    m.pill.visible = isOpen
+    if isOpen and m.index < m.all.count()
+        m.pill.blendColor = m.cursor
+        m.pill.translation = [12, m.all[m.index].y - 4]
+        m.pill.width = OPEN_WIDTH - 24
+        m.pill.height = 72
+    end if
+end sub
+
+sub onFocusMoved()
+    if m.top.expanded and not m.top.isInFocusChain() then close(false)
+end sub
+
+' open: takes focus, on the entry for this screen.
+sub open()
+    m.index = 2
+    if isValid(m.all)
+        for i = 0 to m.all.count() - 1
+            if isCurrent(m.all[i]) then m.index = i
+        end for
+    end if
+    m.top.expanded = true
+    paint()
+    m.top.setFocus(true)
+end sub
+
+sub close(notify as boolean)
+    m.top.expanded = false
+    paint()
+    if notify then m.top.closed = true
+end sub
+
+sub choose()
+    entry = m.all[m.index]
+    scene = m.top.getScene()
+    close(false)
+    if entry.id = "search" or entry.id = "settings"
+        scene.jumpTo = { selectionType: entry.id }
+    else if entry.id = "lib"
+        scene.jumpTo = { selectionType: "sidemenu", target: "library", library: entry.library }
+    else
+        scene.jumpTo = { selectionType: "sidemenu", target: entry.id }
+    end if
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not m.top.expanded then return false
+    if not press then return true
+    if key = KeyCode.UP
+        if m.index > 0 then m.index--
+        paint()
+    else if key = KeyCode.DOWN
+        if m.index < m.all.count() - 1 then m.index++
+        paint()
+    else if key = KeyCode.OK
+        choose()
+    else if key = KeyCode.RIGHT or key = KeyCode.BACK
+        close(true)
+    end if
+    return true
+end function

@@ -11,6 +11,8 @@ import "pkg:/source/utils/deviceCapabilities.bs"
 import "pkg:/source/utils/misc.bs"
 
 sub init()
+    m.sideMenu = m.top.findNode("sideMenu")
+    m.sideMenu.observeField("closed", "onSideMenuClosed")
     m.isFirstRun = true
     m.top.overhangTitle = ""
     m.top.optionsAvailable = false
@@ -447,17 +449,14 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
     end if
 
-    if isStringEqual(key, KeyCode.UP)
-        ' In case the user pressed up rapidly and the focused row wasn't able to update in time
-        if m.buttons.opacity < 1
-            toggleButtonsVisibility(true)
-        end if
-
-        m.searchButton.focus = true
-        m.searchButton.setfocus(true)
-        setLastFocus(m.searchButton)
+    ' Left off the start of a row opens the side menu (Search, Home, libraries, Settings)
+    if isStringEqual(key, KeyCode.LEFT) and m.homeRows.isInFocusChain()
+        m.sideMenu.callFunc("open")
         return true
     end if
+
+    ' Up off the top row stays put: Search and Settings are in the side menu now
+    if isStringEqual(key, KeyCode.UP) then return true
 
     return false
 end function
@@ -471,4 +470,10 @@ sub onMetaDataLoaded()
 
     m.loadItemsTask1.itemId = focusedItem.LookupCI("id")
     m.loadItemsTask1.control = TaskControl.RUN
+end sub
+
+' onSideMenuClosed: Right or Back in the side menu returns to the rows.
+sub onSideMenuClosed()
+    m.homeRows.setFocus(true)
+    setLastFocus(m.homeRows)
 end sub

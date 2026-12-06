@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SideMenu: the left navigation rail (user, Search, Home, libraries, Settings), as in the
+  Android app. Collapsed it shows icons only; with focus it opens over the screen with names.
+  Layout after Moonfin's Sidebar (GPL-2.0); icons are Moonfin's SettingsIcons.ttf subset of
+  Google's Material Icons (Apache-2.0).
+-->
+<component name="SideMenu" extends="Group">
+  <children>
+    <Rectangle id="scrim" width="1920" height="1080" color="0x000000FF" opacity="0" />
+    <Rectangle id="panel" width="96" height="1080" color="0x08080CFF" opacity="0.55" />
+    <Poster id="pill" uri="pkg:/images/pill.9.png" visible="false" />
+    <Group id="rows" />
+  </children>
+  <interface>
+    <!-- "home" or the id of the library this screen shows -->
+    <field id="current" type="string" onChange="paint" />
+    <!-- False hides the collapsed rail (library pages, where the A-Z strip sits there) -->
+    <field id="railShown" type="boolean" value="true" onChange="paint" />
+    <field id="expanded" type="boolean" value="false" />
+    <!-- Set when the menu closes without a choice, so the screen takes focus back -->
+    <field id="closed" type="boolean" alwaysNotify="true" />
+    <function name="open" />
+  </interface>
+</component>

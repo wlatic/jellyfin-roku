@@ -12,7 +12,8 @@
     </Group>
     <Timer id="heroTimer" duration="0.35" repeat="false" />
 
-    <LayoutGroup id="buttons" translation="[100, 100]" layoutDirection="horiz" horizAlignment="left" itemSpacings="[25]">
+    <!-- Search and Settings moved to the side menu; kept hidden for the code that still fades them -->
+    <LayoutGroup id="buttons" visible="false" translation="[100, 100]" layoutDirection="horiz" horizAlignment="left" itemSpacings="[25]">
       <TextButton
         id="searchButton"
         iconSide="left"
@@ -39,10 +40,11 @@
       id="homeRows"
       showRowLabel="true"
       vertFocusAnimationStyle="fixedFocus"
-      rowFocusAnimationStyle="fixedFocusWrap"
+      rowFocusAnimationStyle="fixedFocus"
       itemComponentName="HomeItem"
       numRows="2"
       rowLabelOffset="[[0,20]]" />
+    <SideMenu id="sideMenu" current="home" />
     <OptionsSlider id="options" />
 
     <Animation id="toggleButtonsAnimation" duration=".7" repeat="false" easeFunction="linear">
