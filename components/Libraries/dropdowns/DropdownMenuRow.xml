@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <component name="DropdownMenuRow" extends="Group">
   <children>
+    <LibraryTabs id="libraryTabs" translation="[0, -95]" visible="false" />
     <LayoutGroup id="dropdownOptions" layoutDirection="horiz" itemSpacings="[15]">
       <LayoutGroup id="exploreGroup" layoutDirection="vert" itemSpacings="[10]" visible="false">
         <Text font="font:SmallSystemFont" text=" " />
@@ -92,6 +93,11 @@
     <field id="searchTerm" type="string" alwaysNotify="true" />
     <field id="exploreToggle" type="boolean" alwaysNotify="true" />
     <field id="showExplore" type="boolean" value="false" onChange="onShowExploreChange" />
+    <!-- Film and show libraries: the tab line above the buttons -->
+    <field id="tabs" type="array" alias="libraryTabs.tabs" />
+    <field id="selectedTab" type="string" alias="libraryTabs.selected" />
+    <field id="tabChoice" type="string" alias="libraryTabs.chosen" />
+    <field id="showTabs" type="boolean" value="false" onChange="onShowTabsChange" />
     <function name="unfocusAllButtons" />
     <function name="setText" />
     <function name="setDisabled" />

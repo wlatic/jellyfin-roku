@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The library's tabs (Recommended · Library · Genres · Explore), as in the Android app.
+     Left and Right move between tabs; OK opens one. -->
+<component name="LibraryTabs" extends="Group">
+  <children>
+    <LayoutGroup id="tabRow" layoutDirection="horiz" itemSpacings="[12]" />
+  </children>
+  <interface>
+    <!-- [{ name, title }] -->
+    <field id="tabs" type="array" onChange="buildTabs" />
+    <field id="selected" type="string" onChange="redraw" />
+    <!-- Whether the remote is on the tabs -->
+    <field id="focus" type="boolean" onChange="redraw" />
+    <field id="chosen" type="string" alwaysNotify="true" />
+  </interface>
+</component>

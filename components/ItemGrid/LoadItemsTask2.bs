@@ -260,6 +260,11 @@ sub loadItems()
     url = string.EMPTY
     favoriteViewAll = chainLookupReturn(m.top.metadata, "favoriteViewAll", false)
 
+    if isStringEqual(m.top.view, "Recommended")
+        m.top.content = recommendedRows()
+        return
+    end if
+
     if isStringEqual(m.top.view, "Explore")
         m.top.content = loadExploreItems()
         return
@@ -392,164 +397,170 @@ sub loadItems()
         end if
 
         for each item in data.Items
-            tmp = invalid
-            if m.top.ItemType = "audiobooks"
-                if item.Type = "AudioBook"
-                    tmp = CreateObject("roSGNode", "MusicSongData")
-                    tmp.posterUrl = api.items.GetImageURL(item.id, "primary", 0, { "maxHeight": 280, "maxWidth": 280 })
-                    tmp.type = "audiobook"
-                    tmp.json = item
-                    tmp.title = item.name
-                end if
-            else
-                if item.Type = "Movie" or item.Type = "MusicVideo"
-                    tmp = CreateObject("roSGNode", "MovieData")
-                else if item.Type = "Series"
-                    tmp = CreateObject("roSGNode", "SeriesData")
-                else if item.Type = "BoxSet" or item.Type = "ManualPlaylistsFolder"
-                    tmp = CreateObject("roSGNode", "CollectionData")
-                else if item.Type = "TvChannel"
-                    tmp = CreateObject("roSGNode", "ChannelData")
-                else if item.Type = "Folder" or item.Type = "ChannelFolderItem" or item.Type = "CollectionFolder"
-                    tmp = CreateObject("roSGNode", "FolderData")
-                else if item.Type = "Video" or item.Type = "Recording"
-                    tmp = CreateObject("roSGNode", "VideoData")
-                else if item.Type = "Photo"
-                    tmp = CreateObject("roSGNode", "PhotoData")
-                else if item.type = "PhotoAlbum"
-                    tmp = CreateObject("roSGNode", "FolderData")
-                else if item.type = "Playlist"
-                    tmp = CreateObject("roSGNode", "PlaylistData")
-                    tmp.type = "Playlist"
-                    tmp.image = PosterImage(item, imageSizes.MUSIC_COVER)
-                else if item.type = "Episode"
-                    tmp = CreateObject("roSGNode", "TVEpisode")
-                    tmp.title = item.name
-
-                    seasonName = ` - ${item.LookupCI("SeasonName")}`
-
-                    if isValid(item.LookupCI("IndexNumber"))
-                        seasonName += ` ${tr("Episode")} ${item.LookupCI("IndexNumber")}`
-                    end if
-
-                    tmp.fullNameWithShowTitle = `${item.LookupCI("seriesname")}${seasonName} - ${item.LookupCI("name")}`
-
-                    if LCase(m.top.ItemType) = "nextup"
-                        tmp.type = "Episode"
-                    end if
-                else if LCase(item.Type) = "recording"
-                    tmp = CreateObject("roSGNode", "RecordingData")
-                else if item.Type = "Genre"
-                    itemLimit = m.top.numberOfColumns ?? 7
-
-                    tmp = CreateObject("roSGNode", "ContentNode")
-                    tmp.title = item.name
-
-                    genreData = api.items.Get({
-                        UserId: m.global.session.user.id,
-                        SortBy: "Random",
-                        SortOrder: "Ascending",
-                        IncludeItemTypes: m.top.itemType,
-                        Recursive: true,
-                        Fields: "PrimaryImageAspectRatio,MediaSourceCount,BasicSyncInfo",
-                        ImageTypeLimit: 1,
-                        EnableImageTypes: "Primary",
-                        Limit: itemLimit,
-                        GenreIds: item.id,
-                        EnableTotalRecordCount: false,
-                        ParentId: m.top.itemId
-                    })
-
-                    if genreData.Items.Count() > (itemLimit - 2)
-                        ' Add View All item to the start of the row
-                        row = tmp.createChild("FolderData")
-
-                        row.libraryID = m.top.genreIds
-                        row.parentFolder = m.top.itemId
-                        row.id = m.top.itemId
-                        row.title = tr("View All") + " " + item.name
-                        item.name = tr("View All") + " " + item.name
-                        row.json = item
-                        row.type = "Folder"
-                        row.itemType = m.top.itemType
-
-                        if LCase(m.top.itemType) = "movie"
-                            genreItemImage = api.items.GetImageURL(item.id)
-                        else
-                            genreItemImage = invalid
-                            row.posterURL = invalid
-                        end if
-
-                        row.FHDPOSTERURL = genreItemImage
-                        row.HDPOSTERURL = genreItemImage
-                        row.SDPOSTERURL = genreItemImage
-
-                        genreData.Items.Pop()
-                    end if
-
-                    for each genreItem in genreData.Items
-                        if LCase(m.top.itemType) = "movie"
-                            row = tmp.createChild("MovieData")
-                        else
-                            row = tmp.createChild("SeriesData")
-                        end if
-
-                        genreItemImage = api.items.GetImageURL(genreItem.id)
-                        row.title = genreItem.name
-                        row.FHDPOSTERURL = genreItemImage
-                        row.HDPOSTERURL = genreItemImage
-                        row.SDPOSTERURL = genreItemImage
-
-                        genreItem.AddReplace("passedData", m.top.passToItem)
-
-                        row.json = genreItem
-
-                        row.id = genreItem.id
-                        row.type = genreItem.type
-                    end for
-
-                else if item.Type = "Studio"
-                    tmp = CreateObject("roSGNode", "FolderData")
-                else if item.Type = "MusicAlbum"
-                    tmp = CreateObject("roSGNode", "MusicAlbumData")
-                    tmp.type = "MusicAlbum"
-                    tmp.posterURL = ItemImageURL(item, ImageType.PRIMARY, {}, false)
-                else if item.Type = "MusicArtist"
-                    tmp = CreateObject("roSGNode", "MusicArtistData")
-                else if isStringEqual(item.Type, ItemType.PERSON)
-                    tmp = CreateObject("roSGNode", "PersonData")
-                else if item.Type = "Audio"
-                    tmp = CreateObject("roSGNode", "MusicSongData")
-                    tmp.type = "Audio"
-                    tmp.image = api.items.GetImageURL(item.id, "primary", 0, { "maxHeight": 280, "maxWidth": 280 })
-                else if item.Type = "MusicGenre"
-                    tmp = CreateObject("roSGNode", "FolderData")
-                    tmp.title = item.name
-                    tmp.parentFolder = m.top.itemId
-                    tmp.json = item
-                    tmp.type = "Folder"
-                    tmp.posterUrl = api.items.GetImageURL(item.id, "primary", 0, { "maxHeight": 270, "maxWidth": 270 })
-                else
-                    ' print `Unknown Type ${item.Type}`
-                end if
-            end if
-
-            if tmp <> invalid
-                item.AddReplace("passedData", m.top.passToItem)
-                if not isStringEqual(item.Type, "genre") and LCase(item.Type) <> "musicgenre"
-                    tmp.parentFolder = m.top.itemId
-                    tmp.json = item
-                    if item.UserData <> invalid and item.UserData.isFavorite <> invalid
-                        tmp.favorite = item.UserData.isFavorite
-                    end if
-                end if
-
-                results.push(tmp)
-            end if
+            tmp = convertItem(item)
+            if tmp <> invalid then results.push(tmp)
         end for
     end if
     m.top.content = results
 end sub
+
+' convertItem: one item from the server as the node the library grids show.
+function convertItem(item as object) as dynamic
+    tmp = invalid
+    if m.top.ItemType = "audiobooks"
+        if item.Type = "AudioBook"
+            tmp = CreateObject("roSGNode", "MusicSongData")
+            tmp.posterUrl = api.items.GetImageURL(item.id, "primary", 0, { "maxHeight": 280, "maxWidth": 280 })
+            tmp.type = "audiobook"
+            tmp.json = item
+            tmp.title = item.name
+        end if
+    else
+        if item.Type = "Movie" or item.Type = "MusicVideo"
+            tmp = CreateObject("roSGNode", "MovieData")
+        else if item.Type = "Series"
+            tmp = CreateObject("roSGNode", "SeriesData")
+        else if item.Type = "BoxSet" or item.Type = "ManualPlaylistsFolder"
+            tmp = CreateObject("roSGNode", "CollectionData")
+        else if item.Type = "TvChannel"
+            tmp = CreateObject("roSGNode", "ChannelData")
+        else if item.Type = "Folder" or item.Type = "ChannelFolderItem" or item.Type = "CollectionFolder"
+            tmp = CreateObject("roSGNode", "FolderData")
+        else if item.Type = "Video" or item.Type = "Recording"
+            tmp = CreateObject("roSGNode", "VideoData")
+        else if item.Type = "Photo"
+            tmp = CreateObject("roSGNode", "PhotoData")
+        else if item.type = "PhotoAlbum"
+            tmp = CreateObject("roSGNode", "FolderData")
+        else if item.type = "Playlist"
+            tmp = CreateObject("roSGNode", "PlaylistData")
+            tmp.type = "Playlist"
+            tmp.image = PosterImage(item, imageSizes.MUSIC_COVER)
+        else if item.type = "Episode"
+            tmp = CreateObject("roSGNode", "TVEpisode")
+            tmp.title = item.name
+
+            seasonName = ` - ${item.LookupCI("SeasonName")}`
+
+            if isValid(item.LookupCI("IndexNumber"))
+                seasonName += ` ${tr("Episode")} ${item.LookupCI("IndexNumber")}`
+            end if
+
+            tmp.fullNameWithShowTitle = `${item.LookupCI("seriesname")}${seasonName} - ${item.LookupCI("name")}`
+
+            if LCase(m.top.ItemType) = "nextup"
+                tmp.type = "Episode"
+            end if
+        else if LCase(item.Type) = "recording"
+            tmp = CreateObject("roSGNode", "RecordingData")
+        else if item.Type = "Genre"
+            itemLimit = m.top.numberOfColumns ?? 7
+
+            tmp = CreateObject("roSGNode", "ContentNode")
+            tmp.title = item.name
+
+            genreData = api.items.Get({
+                UserId: m.global.session.user.id,
+                SortBy: "Random",
+                SortOrder: "Ascending",
+                IncludeItemTypes: m.top.itemType,
+                Recursive: true,
+                Fields: "PrimaryImageAspectRatio,MediaSourceCount,BasicSyncInfo",
+                ImageTypeLimit: 1,
+                EnableImageTypes: "Primary",
+                Limit: itemLimit,
+                GenreIds: item.id,
+                EnableTotalRecordCount: false,
+                ParentId: m.top.itemId
+            })
+
+            if genreData.Items.Count() > (itemLimit - 2)
+                ' Add View All item to the start of the row
+                row = tmp.createChild("FolderData")
+
+                row.libraryID = m.top.genreIds
+                row.parentFolder = m.top.itemId
+                row.id = m.top.itemId
+                row.title = tr("View All") + " " + item.name
+                item.name = tr("View All") + " " + item.name
+                row.json = item
+                row.type = "Folder"
+                row.itemType = m.top.itemType
+
+                if LCase(m.top.itemType) = "movie"
+                    genreItemImage = api.items.GetImageURL(item.id)
+                else
+                    genreItemImage = invalid
+                    row.posterURL = invalid
+                end if
+
+                row.FHDPOSTERURL = genreItemImage
+                row.HDPOSTERURL = genreItemImage
+                row.SDPOSTERURL = genreItemImage
+
+                genreData.Items.Pop()
+            end if
+
+            for each genreItem in genreData.Items
+                if LCase(m.top.itemType) = "movie"
+                    row = tmp.createChild("MovieData")
+                else
+                    row = tmp.createChild("SeriesData")
+                end if
+
+                genreItemImage = api.items.GetImageURL(genreItem.id)
+                row.title = genreItem.name
+                row.FHDPOSTERURL = genreItemImage
+                row.HDPOSTERURL = genreItemImage
+                row.SDPOSTERURL = genreItemImage
+
+                genreItem.AddReplace("passedData", m.top.passToItem)
+
+                row.json = genreItem
+
+                row.id = genreItem.id
+                row.type = genreItem.type
+            end for
+
+        else if item.Type = "Studio"
+            tmp = CreateObject("roSGNode", "FolderData")
+        else if item.Type = "MusicAlbum"
+            tmp = CreateObject("roSGNode", "MusicAlbumData")
+            tmp.type = "MusicAlbum"
+            tmp.posterURL = ItemImageURL(item, ImageType.PRIMARY, {}, false)
+        else if item.Type = "MusicArtist"
+            tmp = CreateObject("roSGNode", "MusicArtistData")
+        else if isStringEqual(item.Type, ItemType.PERSON)
+            tmp = CreateObject("roSGNode", "PersonData")
+        else if item.Type = "Audio"
+            tmp = CreateObject("roSGNode", "MusicSongData")
+            tmp.type = "Audio"
+            tmp.image = api.items.GetImageURL(item.id, "primary", 0, { "maxHeight": 280, "maxWidth": 280 })
+        else if item.Type = "MusicGenre"
+            tmp = CreateObject("roSGNode", "FolderData")
+            tmp.title = item.name
+            tmp.parentFolder = m.top.itemId
+            tmp.json = item
+            tmp.type = "Folder"
+            tmp.posterUrl = api.items.GetImageURL(item.id, "primary", 0, { "maxHeight": 270, "maxWidth": 270 })
+        else
+            ' print `Unknown Type ${item.Type}`
+        end if
+    end if
+
+    if tmp <> invalid
+        item.AddReplace("passedData", m.top.passToItem)
+        if not isStringEqual(item.Type, "genre") and LCase(item.Type) <> "musicgenre"
+            tmp.parentFolder = m.top.itemId
+            tmp.json = item
+            if item.UserData <> invalid and item.UserData.isFavorite <> invalid
+                tmp.favorite = item.UserData.isFavorite
+            end if
+        end if
+
+    end if
+    return tmp
+end function
 
 ' exploreFocus: What this library's Explore explores, when chosen in Plezy (saved in the user's
 ' Jellyfin display preferences, so every device shows the same): { kind, genres, anime } or invalid.
@@ -806,4 +817,181 @@ function genreAccent(name as string) as string
         hash& = (hash& * 31 + Asc(Mid(name, i, 1))) mod 1073741824&
     end for
     return palette[hash& mod palette.Count()]
+end function
+
+' recommendedRows: a film or show library's Recommended tab, the rows chosen in the Android app
+' (saved in the user's Jellyfin display preferences, so every device shows the same) in its order.
+function recommendedRows() as object
+    libraryId = m.top.itemId
+    isMovies = LCase(m.top.itemType ?? "") = "movie"
+    titleType = isMovies ? "Movie" : "Series"
+    limit = 20
+    now = CreateObject("roDateTime")
+    nowIso = now.ToISOString()
+
+    ' Watch history feeds Because you watched, Hidden gems and New episodes
+    played = []
+    startedSeries = {}
+    enabled = libraryRowIds(libraryId, isMovies)
+    if inArray(enabled, "because") or inArray(enabled, "gems") or inArray(enabled, "newepisodes")
+        played = itemsOf("Items", {
+            ParentId: libraryId, Recursive: true, IncludeItemTypes: isMovies ? "Movie" : "Episode",
+            IsPlayed: true, SortBy: "DatePlayed", SortOrder: "Descending", Limit: 300, Fields: "SeriesId", EnableImages: false
+        })
+        for each item in played
+            if isValidAndNotEmpty(item.LookupCI("SeriesId")) then startedSeries[item.SeriesId] = true
+        end for
+    end if
+
+    rows = []
+    for each id in enabled
+        title = ""
+        items = []
+        if id = "continue"
+            title = tr("Continue Watching")
+            items = itemsOf("Users/" + m.global.session.user.id + "/Items/Resume", { ParentId: libraryId, Limit: limit, MediaTypes: "Video", Fields: "PrimaryImageAspectRatio" })
+        else if id = "released"
+            title = isMovies ? tr("New Releases") : tr("Latest Shows")
+            items = itemsOf("Items", { ParentId: libraryId, Recursive: true, IncludeItemTypes: titleType, SortBy: "PremiereDate", SortOrder: "Descending", MaxPremiereDate: nowIso, Limit: limit })
+        else if id = "newepisodes" and not isMovies
+            title = tr("New Episodes")
+            since = CreateObject("roDateTime")
+            since.FromSeconds(now.AsSeconds() - 45 * 86400)
+            episodes = itemsOf("Items", { ParentId: libraryId, Recursive: true, IncludeItemTypes: "Episode", IsPlayed: false, SortBy: "PremiereDate", SortOrder: "Descending", MinPremiereDate: since.ToISOString(), MaxPremiereDate: nowIso, Limit: 200, Fields: "SeriesId" })
+            seen = {}
+            for each episode in episodes
+                seriesId = episode.LookupCI("SeriesId") ?? ""
+                if startedSeries.DoesExist(seriesId) and not seen.DoesExist(seriesId)
+                    seen[seriesId] = true
+                    items.push(episode)
+                end if
+            end for
+        else if id = "because" and played.Count() > 0
+            seedId = isMovies ? played[0].Id : played[0].LookupCI("SeriesId")
+            seedName = isMovies ? played[0].LookupCI("Name") : played[0].LookupCI("SeriesName")
+            if isValidAndNotEmpty(seedId) and isValidAndNotEmpty(seedName)
+                title = tr("Because you watched") + " " + seedName
+                items = itemsOf("Items/" + seedId + "/Similar", { UserId: m.global.session.user.id, Limit: limit })
+            end if
+        else if id = "gems"
+            title = isMovies ? tr("Hidden Gems") : tr("Unwatched Picks")
+            for each item in itemsOf("Items", { ParentId: libraryId, Recursive: true, IncludeItemTypes: titleType, IsPlayed: false, MinCommunityRating: 7.5, SortBy: "Random", Limit: limit * 2 })
+                if isMovies or not startedSeries.DoesExist(item.Id) then items.push(item)
+            end for
+        else if id = "toprated"
+            title = tr("Top Rated")
+            items = itemsOf("Items", { ParentId: libraryId, Recursive: true, IncludeItemTypes: titleType, SortBy: isMovies ? "CriticRating,CommunityRating" : "CommunityRating", SortOrder: "Descending", Limit: limit })
+        else if id = "collections" and isMovies
+            title = tr("Finish the Collection")
+            sets = itemsOf("Items", { Recursive: true, IncludeItemTypes: "BoxSet", Limit: 300 })
+            started = []
+            for each boxSet in sets
+                percent = chainLookupReturn(boxSet, "UserData.PlayedPercentage", 0)
+                if percent > 0 and percent < 100 then started.push(boxSet)
+            end for
+            started.SortBy("Name")
+            items = started
+        else if id = "recent"
+            title = tr("Recently Added")
+            items = itemsOf("Users/" + m.global.session.user.id + "/Items/Latest", { ParentId: libraryId, Limit: limit, GroupItems: true })
+        else if id = "explore"
+            title = tr("Explore")
+            rows.push(exploreRow(isMovies, limit))
+            continue for
+        end if
+        if title = "" or items.Count() = 0 then continue for
+        row = CreateObject("roSGNode", "ContentNode")
+        row.title = title
+        count = 0
+        for each item in items
+            if count >= limit then exit for
+            node = convertItem(item)
+            if isValid(node)
+                row.appendChild(node)
+                count++
+            end if
+        end for
+        if row.getChildCount() > 0 then rows.push(row)
+    end for
+
+    ' Rows that came back empty leave nothing behind
+    kept = []
+    for each row in rows
+        if isValid(row) and row.getChildCount() > 0 then kept.push(row)
+    end for
+    m.top.totalRecordCount = kept.Count()
+    return kept
+end function
+
+' libraryRowIds: the switched-on rows for a library, saved order first, then rows the saved list
+' does not know yet, in their default order (the Android app's LibraryRows.parse).
+function libraryRowIds(libraryId as string, isMovies as boolean) as object
+    if isMovies
+        defaults = [["continue", true], ["released", true], ["because", true], ["gems", true], ["toprated", true], ["collections", true], ["explore", true], ["recent", false]]
+    else
+        defaults = [["continue", true], ["newepisodes", true], ["released", true], ["because", true], ["gems", true], ["toprated", true], ["explore", true], ["recent", false]]
+    end if
+    known = {}
+    for each entry in defaults
+        known[entry[0]] = entry[1]
+    end for
+    ids = []
+    saved = invalid
+    req = APIRequest("/DisplayPreferences/plezy-library-rows", { userId: m.global.session.user.id, client: "plezy" })
+    if isValid(req)
+        resp = getJsonResponse(req)
+        if resp.code = 200 then saved = chainLookupReturn(resp.body, "CustomPrefs", {}).LookupCI(libraryId)
+    end if
+    if isValidAndNotEmpty(saved)
+        list = ParseJson(saved)
+        if type(list) = "roArray"
+            for each entry in list
+                if type(entry) <> "roAssociativeArray" then continue for
+                id = entry.LookupCI("id")
+                if not isValid(id) or not known.DoesExist(id) then continue for
+                if entry.LookupCI("on") <> false then ids.push(id)
+                known.Delete(id)
+            end for
+        end if
+    end if
+    for each entry in defaults
+        if known.DoesExist(entry[0]) and entry[1] then ids.push(entry[0])
+    end for
+    return ids
+end function
+
+' itemsOf: one server list (Items, Resume, Latest or Similar) as an array of items.
+function itemsOf(url as string, params as object) as object
+    if not params.DoesExist("UserId") and not url.StartsWith("Users/") then params.UserId = m.global.session.user.id
+    params.Fields = (isValidAndNotEmpty(params.Fields) ? params.Fields + "," : "") + "PrimaryImageAspectRatio,MediaSourceCount"
+    params.ImageTypeLimit = 1
+    params.EnableTotalRecordCount = false
+    data = getJson(APIRequest(url, params))
+    if type(data) = "roArray" then return data
+    if isChainValid(data, "Items") then return data.Items
+    return []
+end function
+
+' exploreRow: the first Explore titles (not in the library) from Home Screen Sections' Discover list.
+function exploreRow(isMovies as boolean, limit as integer) as dynamic
+    req = APIRequest("/HomeScreen/Section/" + (isMovies ? "DiscoverMovies" : "DiscoverTV"), { UserId: m.global.session.user.id })
+    if not isValid(req) then return invalid
+    resp = getJsonResponse(req)
+    if resp.code <> 200 or not isChainValid(resp.body, "Items") then return invalid
+    row = CreateObject("roSGNode", "ContentNode")
+    row.title = tr("Explore")
+    for each item in resp.body.Items
+        if row.getChildCount() >= limit then exit for
+        tmdb = chainLookupReturn(item, "ProviderIds.Jellyseerr", invalid)
+        if not isValidAndNotEmpty(tmdb) then continue for
+        mediaType = item.LookupCI("SourceType") ?? "movie"
+        tmp = row.createChild("MovieData")
+        tmp.json = { id: "seerr-" + mediaType + "-" + tmdb, name: item.LookupCI("Name"), UserData: { Played: false, IsFavorite: false } }
+        tmp.id = "seerr-" + mediaType + "-" + tmdb
+        tmp.title = item.LookupCI("Name")
+        tmp.Type = "SeerrTitle"
+        poster = chainLookupReturn(item, "ProviderIds.JellyseerrPoster", "")
+        if isValidAndNotEmpty(poster) then tmp.posterUrl = m.global.session.server.url + poster
+    end for
+    return row
 end function

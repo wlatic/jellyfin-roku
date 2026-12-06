@@ -5,6 +5,15 @@ sub init()
     m.art = m.top.findNode("art")
     m.tint = m.top.findNode("tint")
     m.name = m.top.findNode("name")
+    m.border = m.top.findNode("border")
+    color = chainLookupReturn(m.global.session, "user.settings.colorCursor", "0x00A4DCFF")
+    for each id in ["borderTop", "borderBottom", "borderLeft", "borderRight"]
+        m.top.findNode(id).color = color
+    end for
+end sub
+
+sub onFocusChanged()
+    m.border.visible = m.top.itemHasFocus and m.top.rowListHasFocus
 end sub
 
 sub onSizeChanged()
@@ -20,6 +29,12 @@ sub onSizeChanged()
     m.name.translation = [12, 0]
     m.art.loadWidth = w
     m.art.loadHeight = h
+    m.top.findNode("borderBottom").translation = [0, h - 6]
+    m.top.findNode("borderRight").translation = [w - 6, 0]
+    m.top.findNode("borderTop").width = w
+    m.top.findNode("borderBottom").width = w
+    m.top.findNode("borderLeft").height = h
+    m.top.findNode("borderRight").height = h
 end sub
 
 sub itemContentChanged()

@@ -59,6 +59,7 @@ sub setupNodes()
     m.dropdownOptionGroup.observeFieldScoped("exit", "onExit")
     m.dropdownOptionGroup.observeFieldScoped("searchTerm", "onDropdownOptionGroupSearchTermChanged")
     m.dropdownOptionGroup.observeFieldScoped("exploreToggle", "onExploreToggle")
+    m.dropdownOptionGroup.observeFieldScoped("tabChoice", "onTabChosen")
 end sub
 
 sub onShowOptionsChange()
@@ -305,6 +306,9 @@ sub loadInitialItems()
         m.view = m.global.session.user.settings[settingName]
     end if
 
+    ' Film and show libraries open on the tab last opened there, Recommended at first, as on Android
+    if usesTabs() then m.view = m.global.session.user.settings["display." + m.top.parentItem.Id + ".tabLanding"] ?? "Recommended"
+
     ' Boxsets are sorted by Premiere Data by default
     if not isValidAndNotEmpty(m.sortField)
         if isStringEqual(getCollectionType(), ItemType.BOXSET)
@@ -325,12 +329,23 @@ sub loadInitialItems()
     m.dropdownOptionGroup@.setSortAscending(m.sortAscending)
 
     ' If view is not valid, use default view (Explore is never the opening view)
-    if not inArray(["presentation", "grid", "Genres", "Episodes"], m.view) then m.view = "presentation"
+    if not inArray(["presentation", "grid", "Genres", "Episodes", "Recommended"], m.view) then m.view = "presentation"
+    if isStringEqual(m.view, "Recommended") and not usesTabs() then m.view = "presentation"
     ' ...but a reload while Explore is showing stays on it.
     if m.exploreActive = true then m.view = "Explore"
 
     ' Explore button on the top bar for movie and TV libraries (not genre folders)
-    m.dropdownOptionGroup.showExplore = inArray([ItemType.MOVIE, ItemType.SERIES], LCase(m.top.mediaType ?? "")) and not isValid(m.top.parentItem.parentFolder) and not isStringEqual(getCollectionType(), ItemType.BOXSET)
+    m.dropdownOptionGroup.showExplore = false
+    if usesTabs()
+        m.dropdownOptionGroup.tabs = [
+            { name: "Recommended", title: tr("Recommended") },
+            { name: "Library", title: tr("Library") },
+            { name: "Genres", title: tr("Genres") },
+            { name: "Explore", title: tr("Explore") }
+        ]
+        m.dropdownOptionGroup.showTabs = true
+        m.dropdownOptionGroup.selectedTab = tabFor(m.view)
+    end if
 
     if isValid(m.top.parentItem.parentFolder)
         if not inArray(["presentation", "grid"], m.view) then m.view = "presentation"
@@ -350,7 +365,10 @@ sub loadInitialItems()
         libraryID: m.top.parentItem.id
     }
 
-    if isStringEqual(m.view, "Explore")
+    if isStringEqual(m.view, "Recommended")
+        m.loadItemsTask.view = "Recommended"
+        m.loadItemsTask.itemId = m.top.parentItem.Id
+    else if isStringEqual(m.view, "Explore")
         ' Titles not in the library, from the server's Discover list for this kind.
         m.loadItemsTask.view = "Explore"
         m.loadItemsTask.itemId = isStringEqual(m.top.mediaType, ItemType.SERIES) ? "DiscoverTV" : "DiscoverMovies"
@@ -497,7 +515,7 @@ sub loadInitialItems()
         m.selectedItemName.visible = false
         m.infoGroup.visible = false
 
-    else if isStringEqual(m.view, "Genres")
+    else if isStringEqual(m.view, "Genres") or isStringEqual(m.view, "Recommended")
         m.top.showItemTitles = m.global.session.user.settings["itemgrid.gridTitles"]
         m.backdropImage@.clearImage()
         m.itemLogo.visible = false
@@ -519,6 +537,8 @@ sub loadInitialItems()
         m.selectedItemName.visible = false
         m.infoGroup.visible = false
     end if
+
+    makeRoomForTabs()
 
     if isStringEqual(m.top.mediaType, ItemType.MYLIST)
         m.dropdownOptionGroup@.disableSearch(tr("Search is unavailable because the API does not support searching inside My List."))
@@ -715,7 +735,7 @@ function setMovieOptions() as object
         options.sort.unshift({ "Title": tr("Order Added"), "Name": "OrderAdded", "Track": { "description": tr("Order Added") } })
     end if
 
-    if isStringEqual(m.view, "genres")
+    if isStringEqual(m.view, "genres") or isStringEqual(m.view, "Recommended")
         options.sort = [{ "Title": tr("TITLE"), "Name": "SortName", "Track": { "description": tr("TITLE") } }]
         options.filter = [{ "Title": tr("All"), "Name": "All" }]
     end if
@@ -764,7 +784,7 @@ function setMusicVideoOptions() as object
         { "Title": tr("Favorites"), "Name": "Favorites" }
     ]
 
-    if isStringEqual(m.view, "genres")
+    if isStringEqual(m.view, "genres") or isStringEqual(m.view, "Recommended")
         options.sort = [{ "Title": tr("TITLE"), "Name": "SortName", "Track": { "description": tr("TITLE") } }]
         options.filter = [{ "Title": tr("All"), "Name": "All" }]
     end if
@@ -837,7 +857,7 @@ function setSeriesOptions() as object
         { "Title": tr("Favorites"), "Name": "Favorites" }
     ]
 
-    if isStringEqual(m.view, "genres")
+    if isStringEqual(m.view, "genres") or isStringEqual(m.view, "Recommended")
         options.sort = [{ "Title": tr("TITLE"), "Name": "SortName", "Track": { "description": tr("TITLE") } }]
         options.filter = [{ "Title": tr("All"), "Name": "All" }]
     end if
@@ -937,6 +957,14 @@ sub setSelectedOptions(options)
         end if
     end for
 
+    ' Genres, Explore and Recommended are tabs; the View menu keeps the layouts
+    if usesTabs() and isValid(options.views)
+        layouts = []
+        for each view in options.views
+            if inArray(["presentation", "grid", "Episodes"], view.Name) then layouts.push(view)
+        end for
+        options.views = layouts
+    end if
     m.options.options = options
     m.dropdownOptionGroup@.setOptionData(options)
     m.dropdownOptionGroup@.setText("sortOrderButton", m.sortAscending ? tr("Ascending") : tr("Descending"))
@@ -1000,7 +1028,7 @@ sub ItemDataLoaded(msg)
 
     m.dropdownOptionGroup.canExitDown = true
 
-    if isStringEqual(m.view, "Genres")
+    if isStringEqual(m.view, "Genres") or isStringEqual(m.view, "Recommended")
         ' Reset genre list data
         m.genreData.removeChildren(m.genreData.getChildren(-1, 0))
 
@@ -1010,6 +1038,8 @@ sub ItemDataLoaded(msg)
 
         if itemData[0].getChildCount() > 0 and chainLookupReturn(itemData[0].getChild(0), "json.GenreTile", false)
             useGenreTiles()
+        else
+            usePosterRows()
         end if
 
         m.loadedItems = m.genreData.getChildCount()
@@ -1623,12 +1653,15 @@ sub onViewChange(viewChoice)
     end if
 
     m.view = viewChoice.LookupCI("name")
+    if usesTabs() then m.dropdownOptionGroup.selectedTab = tabFor(m.view)
     ' Explore is not saved, so the reload below must be told to stay on it.
     m.exploreActive = isStringEqual(m.view, "Explore")
     m.dropdownOptionGroup@.setText("viewButton", tr(viewChoice.LookupCI("title")))
 
     ' Explore is reached from its button; the library keeps opening in its usual view.
     if not isStringEqual(m.view, "Explore") then set_user_setting("display." + m.top.parentItem.Id + ".landing", m.view)
+    if inArray(["presentation", "grid", "Episodes"], m.view) then set_user_setting("display." + m.top.parentItem.Id + ".libraryLayout", m.view)
+    if usesTabs() and not isStringEqual(m.view, "Explore") then set_user_setting("display." + m.top.parentItem.Id + ".tabLanding", m.view)
     m.dropdownOptionGroup@.setText("exploreButton", isStringEqual(m.view, "Explore") ? tr("Library") : tr("Explore"))
 
     ' Reset any filtering or search terms
@@ -1956,14 +1989,87 @@ sub onExploreToggle()
     m.dropdownOptionGroup@.setFocus("exploreButton", false)
 end sub
 
+' usesTabs: film and show libraries (not a genre folder or collection) have the tab line.
+function usesTabs() as boolean
+    return inArray([ItemType.MOVIE, ItemType.SERIES], LCase(m.top.mediaType ?? "")) and not isValid(m.top.parentItem.parentFolder) and not isStringEqual(getCollectionType(), ItemType.BOXSET)
+end function
+
+' tabFor: which tab a view belongs to (Presentation, Grid and Episodes are all Library).
+function tabFor(view as dynamic) as string
+    if inArray(["Recommended", "Genres", "Explore"], view) then return view
+    return "Library"
+end function
+
+' onTabChosen: OK on a tab. Library goes back to the layout last used for browsing everything.
+sub onTabChosen()
+    choice = m.dropdownOptionGroup.tabChoice
+    if not isValidAndNotEmpty(choice) then return
+    if isStringEqual(choice, "Library")
+        target = m.global.session.user.settings["display." + m.top.parentItem.Id + ".libraryLayout"] ?? "presentation"
+        if not inArray(["presentation", "grid", "Episodes"], target) then target = "presentation"
+        title = isStringEqual(target, "grid") ? "Grid" : (isStringEqual(target, "Episodes") ? "Episodes" : "Presentation")
+        onViewChange({ name: target, title: title })
+    else
+        if isStringEqual(choice, "Explore") then m.viewBeforeExplore = m.view
+        onViewChange({ name: choice, title: choice })
+    end if
+    m.dropdownOptionGroup.selectedTab = tabFor(m.view)
+    m.dropdownOptionGroup@.unfocusAllButtons()
+end sub
+
+' usePosterRows: the genre list back to rows of posters (Recommended), after genre tiles.
+sub usePosterRows()
+    if not isValid(m.posterRowLayout) then return
+    for each field in m.posterRowLayout
+        m.genreList[field] = m.posterRowLayout[field]
+    end for
+end sub
+
 ' useGenreTiles: lays the genre list out as rows of four tinted tiles (Android's Genres tab).
 sub useGenreTiles()
+    if not isValid(m.posterRowLayout)
+        m.posterRowLayout = {
+            itemComponentName: m.genreList.itemComponentName,
+            showRowLabel: m.genreList.showRowLabel,
+            itemSize: m.genreList.itemSize,
+            rowItemSize: m.genreList.rowItemSize,
+            rowHeights: m.genreList.rowHeights,
+            rowItemSpacing: m.genreList.rowItemSpacing,
+            itemSpacing: m.genreList.itemSpacing,
+            numRows: m.genreList.numRows,
+            drawFocusFeedback: m.genreList.drawFocusFeedback
+        }
+    end if
     m.genreList.itemComponentName = "GenreTile"
     m.genreList.showRowLabel = [false]
-    m.genreList.itemSize = [1720, 256]
+    m.genreList.itemSize = [1720, 234]
     m.genreList.rowItemSize = [[415, 234]]
-    m.genreList.rowHeights = [254]
+    m.genreList.rowHeights = [234]
     m.genreList.rowItemSpacing = [[20, 0]]
-    m.genreList.itemSpacing = [0, 0]
+    m.genreList.itemSpacing = [0, 20]
+    m.genreList.drawFocusFeedback = false
     m.genreList.numRows = 4
+end sub
+
+' makeRoomForTabs: with the tab line above the buttons, everything under it starts lower.
+' Only the shown positions move; scrolled down, the bar and tabs hide together as before.
+sub makeRoomForTabs()
+    dy = usesTabs() ? 90 : 0
+    m.selectedItemOverview.maxLines = usesTabs() ? 2 : 4
+    if isStringEqual(m.view, "presentation")
+        ' The presentation header fills the top: the tabs sit over the overview's last lines instead
+        return
+    end if
+    for each node in [m.dropdownOptionGroup, m.chipsRow, m.itemGrid]
+        t = node.translation
+        node.translation = [t[0], t[1] + dy]
+    end for
+    for each interp in [m.dropdownOptionsMove, m.chipsRowMove, m.itemGridMove]
+        keys = interp.keyValue
+        keys[0] = [keys[0][0], keys[0][1] + dy]
+        interp.keyValue = keys
+    end for
+    m.genreList.translation = m.dropdownOptionGroup.opacity < 1 ? [100, 120] : [100, 260 + dy]
+    m.genreListMove.keyValue = [[100, 260 + dy], [100, 120]]
+    m.chipsRow.visible = not isStringEqual(m.view, "Recommended")
 end sub

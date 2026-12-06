@@ -62,19 +62,45 @@ sub init()
     m.viewButton.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
 
     m.exploreGroup = m.top.findNode("exploreGroup")
+    m.libraryTabs = m.top.findNode("libraryTabs")
     m.exploreButton = m.top.findNode("exploreButton")
     m.exploreButton.textColor = ColorPalette.DARKGREY
     m.exploreButton.focusTextColor = ColorPalette.WHITE
     m.exploreButton.background = ColorPalette.WHITE
     m.exploreButton.focusBackground = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
     m.exploreButton.text = tr("Explore")
+    onShowExploreChange()
 
     setSearchBackground(SearchButtonState.INACTIVE)
 end sub
 
 ' The Explore button only shows for movie and TV libraries.
+sub onShowTabsChange()
+    m.libraryTabs.visible = m.top.showTabs
+end sub
+
+function tabsFocused() as boolean
+    return m.top.showTabs and m.libraryTabs.isinFocusChain()
+end function
+
+sub focusTabs()
+    unfocusAllButtons(invalid)
+    m.libraryTabs.focus = true
+    m.libraryTabs.setFocus(true)
+    group = m.global.sceneManager.callFunc("getActiveScene")
+    group.lastFocus = m.libraryTabs
+end sub
+
 sub onShowExploreChange()
     m.exploreGroup.visible = m.top.showExplore
+    ' A hidden child still takes its width in the row, so take it out of the row while hidden
+    row = m.top.findNode("dropdownOptions")
+    inRow = isValid(m.exploreGroup.getParent())
+    if m.top.showExplore and not inRow
+        row.insertChild(m.exploreGroup, 0)
+    else if not m.top.showExplore and inRow
+        row.removeChild(m.exploreGroup)
+    end if
 end sub
 
 sub onMicIconBlendColorChange()
@@ -174,6 +200,7 @@ sub unfocusAllButtons(_ as dynamic)
     m.filterButton.focus = false
     m.viewButton.focus = false
     m.exploreButton.focus = false
+    m.libraryTabs.focus = false
 end sub
 
 sub setSearchBackground(state)
@@ -222,6 +249,24 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
     if not m.top.isinFocusChain() then return false
 
+    if isStringEqual(key, KeyCode.UP)
+        if m.top.showTabs and not tabsFocused()
+            focusTabs()
+            return true
+        end if
+        return tabsFocused()
+    end if
+
+    if isStringEqual(key, KeyCode.DOWN) and tabsFocused()
+        ' From the tabs down to the search box and buttons
+        m.libraryTabs.focus = false
+        m.voiceBox.setFocus(true)
+        setSearchBackground(SearchButtonState.ACTIVE)
+        group = m.global.sceneManager.callFunc("getActiveScene")
+        group.lastFocus = m.voiceBox
+        return true
+    end if
+
     if isStringEqual(key, KeyCode.DOWN)
         if not m.top.canExitDown then return false
 
@@ -231,6 +276,12 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
 
     if isStringEqual(key, KeyCode.LEFT)
+        if tabsFocused()
+            unfocusAllButtons(invalid)
+            m.top.exit = ExitDirection.LEFT
+            return true
+        end if
+
         if m.exploreButton.isinFocusChain()
             unfocusAllButtons(invalid)
             m.top.exit = ExitDirection.LEFT
@@ -291,6 +342,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
 
     if isStringEqual(key, KeyCode.Right)
+        if tabsFocused() then return true
+
         if m.exploreButton.isinFocusChain()
             m.exploreButton.focus = false
             m.voiceBox.setFocus(true)
