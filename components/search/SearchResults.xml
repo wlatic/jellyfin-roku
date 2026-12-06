@@ -5,6 +5,11 @@
     <LayoutGroup layoutDirection="horiz" id="SearchAlphabox" translation="[70, 120]">
       <SearchBox id="SearchBox" visible="true" focusable="true" />
     </LayoutGroup>
+    <!-- Recent searches, while nothing is typed (as in JellyRock): OK searches again -->
+    <Group id="recentGroup" translation="[90, 690]" visible="false">
+      <Label id="recentHeading" font="font:SmallestBoldSystemFont" color="0xAAAAAAFF" />
+      <LabelList id="recentList" translation="[0, 44]" itemSize="[340, 52]" numRows="6" vertFocusAnimationStyle="floatingFocus" focusFootprintBlendColor="0x00000000" font="font:SmallSystemFont" />
+    </Group>
     <LayoutGroup layoutDirection="vert" id="searchResults" translation="[470, 150]">
       <Text id="SearchHelpText" text="" />
       <SearchRow

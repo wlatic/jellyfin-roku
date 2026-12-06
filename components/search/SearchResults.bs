@@ -19,10 +19,62 @@ sub init()
     m.searchHelpText.text = tr("You can search for Titles, People, Live TV Channels and more")
 
     m.loadStatus = ViewLoadStatus.INIT
+
+    m.recentGroup = m.top.findNode("recentGroup")
+    m.recentList = m.top.findNode("recentList")
+    m.top.findNode("recentHeading").text = tr("Recent searches")
+    m.recentList.observeField("itemSelected", "onRecentSelected")
+    m.searchRow.observeField("rowItemSelected", "rememberSearch")
+    showRecentSearches()
+end sub
+
+' Recent searches are kept per user on this Roku, newest first
+const RECENT_SEARCHES_KEY = "search.recent"
+const RECENT_SEARCHES_MAX = 6
+
+function recentSearches() as object
+    saved = registry_read(RECENT_SEARCHES_KEY, m.global.session.user.id)
+    if not isValidAndNotEmpty(saved) then return []
+    list = ParseJson(saved)
+    if type(list) <> "roArray" then return []
+    return list
+end function
+
+sub showRecentSearches()
+    query = m.top.searchAlpha ?? ""
+    list = recentSearches()
+    m.recentGroup.visible = query = "" and list.Count() > 0
+    content = CreateObject("roSGNode", "ContentNode")
+    for each text in list
+        content.createChild("ContentNode").title = text
+    end for
+    m.recentList.content = content
+end sub
+
+' rememberSearch: a search counts once something from its results is opened
+sub rememberSearch()
+    query = (m.top.searchAlpha ?? "").Trim()
+    if query.Len() < 2 then return
+    list = [query]
+    for each text in recentSearches()
+        if LCase(text) <> LCase(query) and list.Count() < RECENT_SEARCHES_MAX then list.push(text)
+    end for
+    registry_write(RECENT_SEARCHES_KEY, FormatJson(list), m.global.session.user.id)
+end sub
+
+sub onRecentSelected()
+    item = m.recentList.content.getChild(m.recentList.itemSelected)
+    if not isValid(item) then return
+    keyboard = m.top.findNode("search_Key")
+    keyboard.text = item.title
+    keyboard.setFocus(true)
+    group = m.global.sceneManager.callFunc("getActiveScene")
+    group.lastFocus = keyboard
 end sub
 
 sub searchMedias()
     query = m.top.searchAlpha
+    showRecentSearches()
     'if user deletes the search string hide the spinner
     if query.len() = 0
         stopLoadingSpinner()
@@ -65,6 +117,21 @@ function onKeyEvent(key as string, press as boolean) as boolean
         m.searchAlphabox.textEditBox.translation = "[0, -150]"
     else
         m.searchAlphabox.textEditBox.translation = "[0, 0]"
+    end if
+
+    ' Down from the keyboard's last row reaches the recent searches; up from the top goes back
+    if key = "down" and m.recentGroup.visible and m.searchAlphabox.isinFocusChain()
+        m.recentList.setFocus(true)
+        group = m.global.sceneManager.callFunc("getActiveScene")
+        group.lastFocus = m.recentList
+        return true
+    else if key = "up" and m.recentList.hasFocus()
+        m.searchAlphabox.setFocus(true)
+        group = m.global.sceneManager.callFunc("getActiveScene")
+        group.lastFocus = m.searchAlphabox
+        return true
+    else if key = "right" and m.recentList.hasFocus()
+        return true
     end if
 
     if key = "left" and m.searchRow.isinFocusChain()
