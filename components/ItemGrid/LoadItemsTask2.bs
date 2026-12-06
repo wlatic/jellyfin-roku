@@ -637,7 +637,7 @@ function seerrExploreJson(id as string, name as string, title as object) as obje
         name: name,
         Overview: title.LookupCI("overview") ?? "",
         ProductionYear: Len(date) >= 4 ? Val(Left(date, 4)) : invalid,
-        SeerrBackdrop: isValidAndNotEmpty(backdrop) ? "https://image.tmdb.org/t/p/w1280" + backdrop : "",
+        SeerrBackdrop: prefixIfValid("https://image.tmdb.org/t/p/w1280", backdrop),
         requested: seerrRequested(title),
         UserData: { Played: false, IsFavorite: false }
     }

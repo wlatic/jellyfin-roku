@@ -89,7 +89,7 @@ function seerrDownloads(tmdb as dynamic, kind as string, limit as integer) as ob
             ProductionYear: Len(date) >= 4 ? Val(Left(date, 4)) : invalid,
             Overview: title.LookupCI("overview") ?? "",
             Type: "SeerrTitle",
-            PosterUrl: isValidAndNotEmpty(poster) ? "https://image.tmdb.org/t/p/w300" + poster : "",
+            PosterUrl: prefixIfValid("https://image.tmdb.org/t/p/w300", poster),
             Requested: seerrRequested(title)
         })
     end for

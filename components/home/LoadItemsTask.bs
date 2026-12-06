@@ -613,7 +613,7 @@ function seerrDownloadTile(title as object, defaultKind as string) as dynamic
         Name: name,
         ProductionYear: Len(date) >= 4 ? Val(Left(date, 4)) : invalid,
         Overview: title.LookupCI("overview"),
-        SeerrBackdrop: isValidAndNotEmpty(title.LookupCI("backdropPath")) ? "https://image.tmdb.org/t/p/w1280" + title.backdropPath : invalid,
+        SeerrBackdrop: prefixIfValid("https://image.tmdb.org/t/p/w1280", title.LookupCI("backdropPath")),
         Type: "SeerrTitle"
     }
     requested = seerrRequested(title)

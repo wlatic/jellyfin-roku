@@ -180,7 +180,7 @@ sub itemContentChanged()
             ' An upcoming film nobody has asked for: OK offers the request.
             m.itemTextExtra.text = releaseText(itemData.json.releaseDate) + " · " + tr("not requested")
         else
-            m.itemTextExtra.text = tr("Download") + (isValidAndNotEmpty(itemData.json.year) ? " · " + itemData.json.year : "")
+            m.itemTextExtra.text = tr("Download") + prefixIfValid(" · ", itemData.json.year)
         end if
         m.itemTextExtra.visible = true
         m.playedIndicator.visible = false

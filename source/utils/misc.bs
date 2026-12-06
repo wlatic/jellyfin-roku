@@ -859,3 +859,11 @@ function releaseText(isoDate as dynamic) as string
     if year <> now.GetYear() then text += ", " + year.toStr()
     return text
 end function
+
+' prefixIfValid: prefix + value, or "" when the value is missing. BrighterScript's `c ? a : b`
+' works out both sides first, so `c ? "x" + value : ""` still fails on an invalid value.
+function prefixIfValid(prefix as string, value as dynamic) as string
+    if not isValidAndNotEmpty(value) then return ""
+    if type(value) <> "roString" and type(value) <> "String" then value = value.toStr()
+    return prefix + value
+end function

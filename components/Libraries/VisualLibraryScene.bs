@@ -2056,8 +2056,8 @@ end sub
 sub makeRoomForTabs()
     dy = usesTabs() ? 90 : 0
     m.selectedItemOverview.maxLines = usesTabs() ? 2 : 4
-    if isStringEqual(m.view, "presentation")
-        ' The presentation header fills the top: the tabs sit over the overview's last lines instead
+    if isStringEqual(m.view, "presentation") or isStringEqual(m.view, "Explore")
+        ' The details header fills the top: the tabs sit over the overview's last lines instead
         return
     end if
     for each node in [m.dropdownOptionGroup, m.chipsRow, m.itemGrid]
