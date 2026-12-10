@@ -2,8 +2,8 @@
 <!--
   SideMenu: the left navigation rail (user, Search, Home, libraries, Settings), as in the
   Android app. Collapsed it shows icons only; with focus it opens over the screen with names.
-  Layout after Moonfin's Sidebar (GPL-2.0); icons are Moonfin's SettingsIcons.ttf subset of
-  Google's Material Icons (Apache-2.0).
+  Layout after Moonfin's Sidebar (GPL-2.0); icons are a subset of Google's Material Symbols
+  Rounded (Apache-2.0), the Android app's icons.
 -->
 <component name="SideMenu" extends="Group">
   <children>

@@ -86,8 +86,9 @@ function variantState(status as dynamic, requests as object, is4k as boolean, se
 end function
 
 sub submitRequest()
-    body = { mediaType: m.top.mediaType, mediaId: m.top.tmdbId, is4k: m.top.request.is4k = true }
-    if isStringEqual(m.top.mediaType, "tv") then body.seasons = m.top.request.seasons
+    ' Quoted names: unquoted ones are sent in lower case, and Seerr refuses "mediatype"
+    body = { "mediaType": m.top.mediaType, "mediaId": m.top.tmdbId, "is4k": m.top.request.is4k = true }
+    if isStringEqual(m.top.mediaType, "tv") then body["seasons"] = m.top.request.seasons
     reply = seerrRequest("POST", "/request", body)
     m.top.result = { ok: isValid(reply) and isValid(reply.LookupCI("id")) }
 end sub

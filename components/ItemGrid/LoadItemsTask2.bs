@@ -579,12 +579,10 @@ function exploreFocus(libraryId as string) as dynamic
     return { kind: isStringEqual(focus.kind, "movie") ? "movie" : "tv", genres: focus.genres, anime: false }
 end function
 
-' loadFocusedExploreItems: Explore for a library with a chosen focus (Sleep → documentaries, an
-' anime library → anime): TMDB titles through Seerr that are not in the library. Invalid when
-' the library has no focus or Seerr is not reachable, so the usual Discover list shows instead.
-function loadFocusedExploreItems() as dynamic
-    focus = exploreFocus(chainLookupReturn(m.top.passToItem, "libraryID", ""))
-    if not isValid(focus) then return invalid
+' focusedExploreTitles: TMDB titles for a library's chosen focus (Sleep → documentaries, an anime
+' library → anime), through Seerr, without those in the library. Empty when Seerr is not reachable:
+' general titles would be wrong for such a library.
+function focusedExploreTitles(focus as object, lastPage as integer) as object
     path = focus.kind = "movie" ? "/discover/movies" : "/discover/tv"
     queries = []
     if focus.anime
@@ -597,35 +595,35 @@ function loadFocusedExploreItems() as dynamic
 
     results = []
     seen = {}
-    reached = false
-    for page = 1 to 3
+    for page = 1 to lastPage
         for each query in queries
             data = seerrRequest("GET", path + "?page=" + page.toStr() + "&" + query)
-            if isChainValid(data, "results")
-                reached = true
-                for each title in data.results
-                    id = title.LookupCI("id")
-                    if seerrAvailable(title) or not isValid(id) then continue for
-                    key = id.toStr()
-                    if seen.DoesExist(key) then continue for
-                    seen[key] = true
-                    mediaType = title.LookupCI("mediaType") ?? focus.kind
-                    name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""
-                    tmp = CreateObject("roSGNode", "MovieData")
-                    tmp.json = seerrExploreJson("seerr-" + mediaType + "-" + key, name, title)
-                    tmp.id = "seerr-" + mediaType + "-" + key
-                    tmp.title = name
-                    tmp.Type = "SeerrTitle"
-                    poster = title.LookupCI("posterPath")
-                    if isValidAndNotEmpty(poster) then tmp.posterUrl = "https://image.tmdb.org/t/p/w300" + poster
-                    results.push(tmp)
-                end for
-            end if
+            if not isChainValid(data, "results") then continue for
+            for each title in data.results
+                id = title.LookupCI("id")
+                if not isValid(id) or seerrAvailable(title) then continue for
+                key = id.toStr()
+                if seen.DoesExist(key) then continue for
+                seen[key] = true
+                mediaType = title.LookupCI("mediaType") ?? focus.kind
+                results.push(seerrExploreTile(mediaType, key, title))
+            end for
         end for
     end for
-    if not reached then return invalid
-    m.top.totalRecordCount = results.count()
     return results
+end function
+
+' seerrExploreTile: one Seerr title as an Explore tile.
+function seerrExploreTile(mediaType as string, tmdbId as string, title as object) as object
+    name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""
+    tmp = CreateObject("roSGNode", "MovieData")
+    tmp.json = seerrExploreJson("seerr-" + mediaType + "-" + tmdbId, name, title)
+    tmp.id = "seerr-" + mediaType + "-" + tmdbId
+    tmp.title = name
+    tmp.Type = "SeerrTitle"
+    poster = title.LookupCI("posterPath")
+    if isValidAndNotEmpty(poster) then tmp.posterUrl = "https://image.tmdb.org/t/p/w300" + poster
+    return tmp
 end function
 
 ' seerrExploreJson: What an Explore tile carries for the details above the grid.
@@ -673,15 +671,7 @@ function loadSeerrExploreItems() as dynamic
             key = id.toStr()
             if seen.DoesExist(key) or seerrAvailable(title) then continue for
             seen[key] = true
-            name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""
-            tmp = CreateObject("roSGNode", "MovieData")
-            tmp.json = seerrExploreJson("seerr-" + kind + "-" + key, name, title)
-            tmp.id = "seerr-" + kind + "-" + key
-            tmp.title = name
-            tmp.Type = "SeerrTitle"
-            poster = title.LookupCI("posterPath")
-            if isValidAndNotEmpty(poster) then tmp.posterUrl = "https://image.tmdb.org/t/p/w300" + poster
-            results.push(tmp)
+            results.push(seerrExploreTile(kind, key, title))
         end for
     end for
     if not reached then return invalid
@@ -693,8 +683,12 @@ end function
 ' plugin's Discover list for its kind (itemId: DiscoverMovies or DiscoverTV). Selecting one
 ' offers Download (see onSelectedItemEvent).
 function loadExploreItems() as object
-    focused = loadFocusedExploreItems()
-    if isValid(focused) then return focused
+    focus = exploreFocus(chainLookupReturn(m.top.passToItem, "libraryID", ""))
+    if isValid(focus)
+        titles = focusedExploreTitles(focus, 3)
+        m.top.totalRecordCount = titles.count()
+        return titles
+    end if
     wide = loadSeerrExploreItems()
     if isValid(wide) then return wide
     results = []
@@ -896,7 +890,7 @@ function recommendedRows() as object
             items = itemsOf("Users/" + m.global.session.user.id + "/Items/Latest", { ParentId: libraryId, Limit: limit, GroupItems: true })
         else if id = "explore"
             title = tr("Explore")
-            rows.push(exploreRow(isMovies, limit))
+            rows.push(exploreRow(libraryId, isMovies, limit))
             continue for
         end if
         if title = "" or items.Count() = 0 then continue for
@@ -972,8 +966,19 @@ function itemsOf(url as string, params as object) as object
     return []
 end function
 
-' exploreRow: the first Explore titles (not in the library) from Home Screen Sections' Discover list.
-function exploreRow(isMovies as boolean, limit as integer) as dynamic
+' exploreRow: the first Explore titles (not in the library): the library's chosen focus when it has
+' one, otherwise Home Screen Sections' Discover list.
+function exploreRow(libraryId as string, isMovies as boolean, limit as integer) as dynamic
+    focus = exploreFocus(libraryId)
+    if isValid(focus)
+        row = CreateObject("roSGNode", "ContentNode")
+        row.title = tr("Explore")
+        for each tile in focusedExploreTitles(focus, 1)
+            if row.getChildCount() >= limit then exit for
+            row.appendChild(tile)
+        end for
+        return row
+    end if
     req = APIRequest("/HomeScreen/Section/" + (isMovies ? "DiscoverMovies" : "DiscoverTV"), { UserId: m.global.session.user.id })
     if not isValid(req) then return invalid
     resp = getJsonResponse(req)

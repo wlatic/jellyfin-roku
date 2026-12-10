@@ -50,6 +50,24 @@ function loadLibraries() as object
     return results
 end function
 
+' loadMenuLibraries: the libraries with the icon chosen for each in Plezy (saved in the user's
+' Jellyfin display preferences, so every device shows the same); "" when none was chosen.
+function loadMenuLibraries() as object
+    icons = {}
+    req = APIRequest("/DisplayPreferences/plezy-library-icons", { userId: m.global.session.user.id, client: "plezy" })
+    if isValid(req)
+        resp = getJsonResponse(req)
+        if resp.code = 200 then icons = chainLookupReturn(resp.body, "CustomPrefs", {})
+    end if
+    libraries = loadLibraries()
+    for each library in libraries
+        json = library.json
+        json.menuIcon = icons.LookupCI(json.LookupCI("id") ?? "") ?? ""
+        library.json = json
+    end for
+    return libraries
+end function
+
 function loadLatestMedia() as object
     results = []
 
@@ -1242,6 +1260,11 @@ sub loadItems()
 
     if isStringEqual(m.top.itemsToLoad, "libraries")
         m.top.content = loadLibraries()
+        return
+    end if
+
+    if isStringEqual(m.top.itemsToLoad, "menuLibraries")
+        m.top.content = loadMenuLibraries()
         return
     end if
 

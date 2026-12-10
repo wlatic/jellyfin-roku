@@ -64,6 +64,7 @@ function seerrRequest(method as string, path as string, body = invalid as dynami
         resp = seerrSend(method, path, body, invalid)
         print "[Seerr] proxy " + method + " " + path + " -> " + resp.code.toStr()
         if resp.code >= 200 and resp.code < 300 then return resp.body
+        if type(resp.body) = "roAssociativeArray" then print "[Seerr] refused: " + FormatJson(resp.body)
         return invalid
     end if
     for attempt = 1 to 2

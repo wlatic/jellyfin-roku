@@ -17,17 +17,17 @@ sub init()
     m.cursor = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
 
     m.entries = [
-        { id: "user", glyph: &hE0B3, label: m.global.session.user.name ?? tr("Profile") },
-        { id: "search", glyph: &hE0DB, label: tr("Search") },
-        { id: "home", glyph: &hE07E, label: tr("Home") }
+        { id: "user", glyph: &hF20B, label: m.global.session.user.name ?? tr("Profile") },
+        { id: "search", glyph: &hEF7A, label: tr("Search") },
+        { id: "home", glyph: &hE9B2, label: tr("Home") }
     ]
-    m.settingsEntry = { id: "settings", glyph: &hE0DD, label: tr("Settings") }
+    m.settingsEntry = { id: "settings", glyph: &hE8B8, label: tr("Settings") }
     ' If the screen under it takes focus (a load finishing), the menu closes rather than stay drawn
     m.top.observeField("focusedChild", "onFocusMoved")
     build()
 
     m.librariesTask = CreateObject("roSGNode", "LoadItemsTask")
-    m.librariesTask.itemsToLoad = "libraries"
+    m.librariesTask.itemsToLoad = "menuLibraries"
     m.librariesTask.observeField("content", "onLibrariesLoaded")
     m.librariesTask.control = "RUN"
 end sub
@@ -40,25 +40,74 @@ sub onLibrariesLoaded()
     for each library in libraries
         json = library.json
         if isValid(json)
-            m.entries.push({ id: "lib", libraryId: json.LookupCI("id") ?? "", glyph: libraryGlyph(json.LookupCI("CollectionType")), label: json.LookupCI("name") ?? "", library: library })
+            m.entries.push({ id: "lib", libraryId: json.LookupCI("id") ?? "", glyph: libraryGlyph(json), label: json.LookupCI("name") ?? "", library: library })
         end if
     end for
     build()
 end sub
 
-' libraryGlyph: the icon for a library, by its type (the Android app's defaults).
-function libraryGlyph(collectionType as dynamic) as integer
-    kind = LCase(collectionType ?? "")
-    if kind = "movies" then return &hE09E
-    if kind = "tvshows" then return &hE10C
-    if kind = "boxsets" then return &hE03E
-    if kind = "music" then return &hE0A4
-    if kind = "mylist" then return &hE01C
-    if kind = "livetv" then return &hE094
-    if kind = "homevideos" or kind = "photos" then return &hE0B7
-    if kind = "books" then return &hE08E
-    if kind = "playlists" then return &hE0C4
-    return &hE066
+' libraryIcons: the icons a library can be given in Plezy (its library_icons.dart), by saved id.
+function libraryIcons() as object
+    return {
+        "movie": &hE684,
+        "tv": &hE63B,
+        "live": &hE63A,
+        "theater": &hE8DA,
+        "anime": &hE65F,
+        "animation": &hE71C,
+        "sleep": &hF159,
+        "night": &hF174,
+        "kids": &hEB41,
+        "family": &hF1A2,
+        "christmas": &hEA63,
+        "snow": &hEB3B,
+        "halloween": &hF89A,
+        "documentary": &hE80B,
+        "nature": &hEA99,
+        "science": &hEA4B,
+        "history": &hEA3E,
+        "sport": &hEA2F,
+        "fitness": &hEB43,
+        "comedy": &hE815,
+        "drama": &hEA66,
+        "horror": &hE51C,
+        "scifi": &hEB9B,
+        "food": &hE56C,
+        "travel": &hE539,
+        "music": &hE405,
+        "concert": &hEF5A,
+        "photo": &hE693,
+        "home": &hE04B,
+        "uk": &hF0C6,
+        "star": &hF09A,
+        "folder": &hE2C7
+    }
+end function
+
+' libraryGlyph: a library's icon: the one chosen in Plezy, else by name for themed libraries
+' (Sleep, Anime, Kids…), else by type. As the Android app; 0 is "no icon".
+function libraryGlyph(json as object) as integer
+    icons = libraryIcons()
+    chosen = json.LookupCI("menuIcon") ?? ""
+    if chosen = "none" then return 0
+    if icons.DoesExist(chosen) then return icons[chosen]
+
+    name = LCase(json.LookupCI("name") ?? "")
+    for each themed in [["sleep", "sleep"], ["anime", "anime"], ["kid", "kids"], ["christmas", "christmas"], ["xmas", "christmas"], ["documentar", "documentary"], ["sport", "sport"]]
+        if Instr(1, name, themed[0]) > 0 then return icons[themed[1]]
+    end for
+
+    kind = LCase(json.LookupCI("CollectionType") ?? "")
+    if kind = "movies" then return icons["movie"]
+    if kind = "tvshows" then return icons["tv"]
+    if kind = "boxsets" then return &hE04A
+    if kind = "music" then return icons["music"]
+    if kind = "mylist" then return &hE8E7
+    if kind = "livetv" then return icons["live"]
+    if kind = "homevideos" or kind = "photos" then return icons["photo"]
+    if kind = "books" then return &hEA19
+    if kind = "playlists" then return &hE03D
+    return icons["folder"]
 end function
 
 sub build()
@@ -83,7 +132,8 @@ sub build()
         font.uri = SIDE_MENU_FONT
         font.size = 40
         icon.font = font
-        icon.text = Chr(m.all[i].glyph)
+        icon.text = m.all[i].glyph = 0 ? UCase(Left(m.all[i].label, 1)) : Chr(m.all[i].glyph)
+        if m.all[i].glyph = 0 then icon.font = "font:SmallSystemFont"
         icon.translation = [24, 0]
         icon.width = 48
         icon.height = 64
