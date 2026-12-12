@@ -683,11 +683,19 @@ end function
 ' plugin's Discover list for its kind (itemId: DiscoverMovies or DiscoverTV). Selecting one
 ' offers Download (see onSelectedItemEvent).
 function loadExploreItems() as object
-    focus = exploreFocus(chainLookupReturn(m.top.passToItem, "libraryID", ""))
+    libraryId = chainLookupReturn(m.top.passToItem, "libraryID", "")
+    focus = exploreFocus(libraryId)
     if isValid(focus)
         titles = focusedExploreTitles(focus, 3)
         m.top.totalRecordCount = titles.count()
         return titles
+    end if
+    if isStringEqual(m.top.itemId, "DiscoverTV") and isValidAndNotEmpty(libraryId)
+        titles = watchedTvExplore(libraryId, playedEpisodes(libraryId), 100)
+        if titles.count() > 0
+            m.top.totalRecordCount = titles.count()
+            return titles
+        end if
     end if
     wide = loadSeerrExploreItems()
     if isValid(wide) then return wide
@@ -827,11 +835,15 @@ function recommendedRows() as object
     played = []
     startedSeries = {}
     enabled = libraryRowIds(libraryId, isMovies)
-    if inArray(enabled, "because") or inArray(enabled, "gems") or inArray(enabled, "newepisodes")
-        played = itemsOf("Items", {
-            ParentId: libraryId, Recursive: true, IncludeItemTypes: isMovies ? "Movie" : "Episode",
-            IsPlayed: true, SortBy: "DatePlayed", SortOrder: "Descending", Limit: 300, Fields: "SeriesId", EnableImages: false
-        })
+    if inArray(enabled, "because") or inArray(enabled, "gems") or inArray(enabled, "newepisodes") or (not isMovies and inArray(enabled, "explore"))
+        if isMovies
+            played = itemsOf("Items", {
+                ParentId: libraryId, Recursive: true, IncludeItemTypes: "Movie",
+                IsPlayed: true, SortBy: "DatePlayed", SortOrder: "Descending", Limit: 300, EnableImages: false
+            })
+        else
+            played = playedEpisodes(libraryId)
+        end if
         for each item in played
             if isValidAndNotEmpty(item.LookupCI("SeriesId")) then startedSeries[item.SeriesId] = true
         end for
@@ -890,7 +902,7 @@ function recommendedRows() as object
             items = itemsOf("Users/" + m.global.session.user.id + "/Items/Latest", { ParentId: libraryId, Limit: limit, GroupItems: true })
         else if id = "explore"
             title = tr("Explore")
-            rows.push(exploreRow(libraryId, isMovies, limit))
+            rows.push(exploreRow(libraryId, isMovies, limit, played))
             continue for
         end if
         if title = "" or items.Count() = 0 then continue for
@@ -969,14 +981,97 @@ function itemsOf(url as string, params as object) as object
     return []
 end function
 
-' exploreRow: the first Explore titles (not in the library): the library's chosen focus when it has
-' one, otherwise Home Screen Sections' Discover list.
-function exploreRow(libraryId as string, isMovies as boolean, limit as integer) as dynamic
+function playedEpisodes(libraryId as string) as object
+    return itemsOf("Items", {
+        ParentId: libraryId, Recursive: true, IncludeItemTypes: "Episode",
+        IsPlayed: true, SortBy: "DatePlayed", SortOrder: "Descending", Limit: 300,
+        Fields: "SeriesId", EnableImages: false
+    })
+end function
+
+' Prefer recently watched series. Cap the repeat bonus so a single binge cannot dominate.
+function watchedTvExplore(libraryId as string, played as object, limit as integer) as object
+    scores = {}
+    seeds = []
+    for each episode in played
+        id = episode.LookupCI("SeriesId")
+        if not isValidAndNotEmpty(id) then continue for
+        if not scores.DoesExist(id)
+            scores[id] = { id: id, score: 100 - seeds.count() * 5, repeats: 0 }
+            seeds.push(scores[id])
+        else if scores[id].repeats < 4
+            scores[id].score += 4
+            scores[id].repeats++
+        end if
+    end for
+    if seeds.count() = 0 then return []
+    seeds.sortBy("score", "r")
+
+    ' One library lookup supplies both the series IDs and an ownership check for stale Seerr data.
+    byId = {}
+    seen = {}
+    for each series in itemsOf("Items", {
+        ParentId: libraryId, Recursive: true, IncludeItemTypes: "Series",
+        Fields: "ProviderIds", EnableImages: false
+    })
+        tmdb = chainLookupReturn(series, "ProviderIds.Tmdb", "")
+        if not isValidAndNotEmpty(tmdb) then continue for
+        byId[series.Id] = { tmdb: tmdb, name: series.Name }
+        seen[tmdb] = true
+    end for
+
+    lists = []
+    maxSeeds = chainLookupReturn(m.global, "device.isLowMemoryDevice", false) ? 3 : 5
+    attempts = 0
+    for each seed in seeds
+        if attempts >= maxSeeds then exit for
+        if not byId.DoesExist(seed.id) then continue for
+        source = byId[seed.id]
+        attempts++
+        data = seerrRequest("GET", "/tv/" + source.tmdb + "/recommendations?page=1")
+        if not isChainValid(data, "results") then continue for
+        lists.push({ name: source.name, titles: data.results })
+    end for
+
+    ' Interleave the lists so the first screen represents several different shows.
+    results = []
+    more = true
+    while more and results.count() < limit
+        more = false
+        for each group in lists
+            while group.titles.count() > 0
+                title = group.titles.shift()
+                if not isValid(title.id) or seerrAvailable(title) then continue while
+                if (title.mediaType ?? "tv") <> "tv" then continue while
+                key = title.id.toStr()
+                if seen.DoesExist(key) then continue while
+                seen[key] = true
+                tile = seerrExploreTile("tv", key, title)
+                details = tile.json
+                details.Overview = tr("Because you watched") + " " + group.name + chr(10) + details.Overview
+                tile.json = details
+                results.push(tile)
+                more = true
+                exit while
+            end while
+            if results.count() >= limit then exit for
+        end for
+    end while
+    return results
+end function
+
+function exploreRow(libraryId as string, isMovies as boolean, limit as integer, played as object) as dynamic
     focus = exploreFocus(libraryId)
+    titles = []
     if isValid(focus)
+        titles = focusedExploreTitles(focus, 1)
+    else if not isMovies
+        titles = watchedTvExplore(libraryId, played, limit)
+    end if
+    if isValid(focus) or titles.count() > 0
         row = CreateObject("roSGNode", "ContentNode")
         row.title = tr("Explore")
-        for each tile in focusedExploreTitles(focus, 1)
+        for each tile in titles
             if row.getChildCount() >= limit then exit for
             row.appendChild(tile)
         end for
