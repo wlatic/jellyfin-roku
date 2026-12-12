@@ -405,11 +405,10 @@ sub enterEpisodeListFullScreen()
     m.seasonListRectHeight.reverse = false
     m.seasonListRectWidth.reverse = false
     m.revealSeasonsAnimation.control = AnimationControl.START
-    setRecommendationLayout(true)
+    showRecommendationPanel(false)
 end sub
 
 sub exitEpisodeListFullScreen()
-    setRecommendationLayout(false)
     m.seasonListRect.color = ColorPalette.BLACK77
     m.toplevelTranslation.reverse = true
     m.seasonListRectTranslation.reverse = true

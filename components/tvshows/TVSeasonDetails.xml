@@ -98,7 +98,6 @@
         fieldToInterp="seasonListRect.width" />
     </Animation>
 
-    <Label id="recommendationHint" visible="false" translation="[100,1026]" width="1720" height="45" font="font:SmallSystemFont" />
     <Group id="recommendationPanel" visible="false" translation="[0,545]">
       <Rectangle width="1920" height="535" color="0x090C14FF" />
       <ExtrasRowList id="showRecommendations" translation="[100,56]" numRows="1"

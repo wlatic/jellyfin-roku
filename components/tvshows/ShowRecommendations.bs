@@ -4,40 +4,24 @@ sub initShowRecommendations(gridId as string)
     m.detailGrid = m.top.findNode(gridId)
     m.recommendations = m.top.findNode("showRecommendations")
     m.recommendationPanel = m.top.findNode("recommendationPanel")
-    m.recommendationHint = m.top.findNode("recommendationHint")
-    m.recommendationHint.text = "✱  " + tr("More Like This")
-    m.gridExpanded = false
     m.recommendations.observeField("hasRecommendations", "onShowRecommendationsReady")
 end sub
 
 sub onShowRecommendationsReady()
-    if m.recommendations.hasRecommendations
-        row = m.recommendations.content.getChild(0)
-        titles = []
-        for each item in row.getChildren(-1, 0)
-            if titles.count() = 3 then exit for
-            if isValidAndNotEmpty(item.labelText) then titles.push(item.labelText)
-        end for
-        m.recommendationHint.text = "✱  " + tr("More Like This") + "     " + titles.join("   ·   ")
-    end if
-    setRecommendationLayout(m.gridExpanded)
+    ' Allow Down to leave the last row instead of wrapping to the first.
+    if m.recommendations.hasRecommendations then m.detailGrid.vertFocusAnimationStyle = "fixedFocus"
 end sub
 
-sub setRecommendationLayout(expanded as boolean)
-    m.gridExpanded = expanded
-    ready = m.recommendations.hasRecommendations
-    m.recommendationPanel.visible = ready and expanded
-    m.recommendationHint.visible = ready and not expanded
-    if ready then m.detailGrid.vertFocusAnimationStyle = "fixedFocus"
-    if expanded
-        m.detailGrid.clippingRect = ready ? [-10, -10, 2020, 445] : [-10, -10, 2020, 980]
-    end if
+sub showRecommendationPanel(visible as boolean)
+    m.recommendationPanel.visible = visible
+    m.detailGrid.clippingRect = visible ? [-10, -10, 2020, 445] : [-10, -10, 2020, 980]
 end sub
 
 function handleRecommendationKey(key as string) as boolean
     if not m.recommendations.hasRecommendations then return false
     if m.recommendations.isInFocusChain()
         if key = KeyCode.BACK or (key = KeyCode.UP and m.recommendations.itemFocused = 0)
+            showRecommendationPanel(false)
             m.detailGrid.setFocus(true)
             m.top.lastFocus = m.detailGrid
             return true
@@ -55,11 +39,19 @@ function handleRecommendationKey(key as string) as boolean
         columns = m.detailGrid.numColumns
         if columns < 1 or not isValid(m.detailGrid.content) then return false
         nextRow = (Fix(m.detailGrid.itemFocused / columns) + 1) * columns
-        if nextRow < m.detailGrid.content.getChildCount() then return false
+        count = m.detailGrid.content.getChildCount()
+        if nextRow < count
+            ' A two-column list can end with a single episode on the left.
+            if m.detailGrid.itemFocused + columns >= count
+                m.detailGrid.animateToItem = count - 1
+                return true
+            end if
+            return false
+        end if
     else
         return false
     end if
-    if not m.gridExpanded then enterEpisodeListFullScreen()
+    showRecommendationPanel(true)
     m.recommendations.setFocus(true)
     m.top.lastFocus = m.recommendations
     return true
