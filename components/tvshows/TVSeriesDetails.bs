@@ -12,6 +12,7 @@ sub init()
     m.extrasSlider = m.top.findNode("tvSeasonExtras")
     m.getShuffleEpisodesTask = createObject("roSGNode", "getShuffleEpisodesTask")
     m.extrasSlider.visible = false
+    m.top.findNode("extrasGrid").observeField("hasRecommendations", "refreshExtrasLabel")
     m.seasons = m.top.findNode("seasons")
     m.seasons.focusBitmapBlendColor = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
     m.overview = m.top.findNode("overview")
@@ -60,6 +61,13 @@ sub init()
     m.top.selectedButtonIndex = 0
 
     setFontSizes()
+end sub
+
+sub refreshExtrasLabel()
+    if m.top.findNode("extrasGrid").hasRecommendations and isValid(m.extras)
+        m.extras.width = 310
+        m.extras.text = tr("More Like This") + " + " + tr("Extras")
+    end if
 end sub
 
 sub onDisplayResumeButtonChange()

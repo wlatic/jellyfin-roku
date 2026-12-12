@@ -12,6 +12,10 @@ sub init()
     m.is4k = false
     m.selected = {}
     m.preview = m.top.findNode("preview")
+    m.related = m.top.findNode("related")
+    m.relatedPanel = m.top.findNode("relatedPanel")
+    m.related.observeField("hasItems", "updateRelatedHint")
+    m.related.observeField("selectedItem", "openRelatedTitle")
     m.grid = m.top.findNode("seasonGrid")
     m.grid.observeField("itemSelected", "onSeasonSelected")
     m.choosing = false
@@ -42,6 +46,9 @@ sub onDetailsLoaded()
     if m.details.ok = true then resetSelection()
     populatePreview()
     showPreview()
+    if m.details.ok
+        m.related.callFunc("loadPreviewRecommendations", { kind: m.top.mediaType, tmdb: m.top.tmdbId.toStr() })
+    end if
 end sub
 
 sub addDetail(icon as string, value as string, maxWidth as integer)
@@ -116,6 +123,34 @@ sub showPreview()
     actions.push(button(tr("Close"), "cancel"))
     showOptions(actions)
     m.list.jumpToItem = 0
+    updateRelatedHint()
+end sub
+
+sub updateRelatedHint()
+    if not m.preview.visible or not m.related.hasItems then return
+    m.hint.text = "→  " + tr("More Like This") + "     ·     " + tr("Back to close")
+    if isTitleRequested(m.top.sourceNode) then m.hint.text = tr("Requested") + "     ·     " + m.hint.text
+end sub
+
+sub openRelatedTitle()
+    item = m.related.selectedItem
+    if not isValid(item) or not m.relatedPanel.visible then return
+    parts = item.id.split("-")
+    if parts.count() <> 3 then return
+    child = CreateObject("roSGNode", "SeerrRequestDialog")
+    child.itemId = item.id
+    child.name = item.labelText
+    child.mediaType = parts[1]
+    child.tmdbId = Val(parts[2])
+    child.sourceNode = item
+    child.observeFieldScoped("closed", "restoreRecommendations")
+    m.top.getParent().appendChild(child)
+    child.callFunc("open")
+end sub
+
+sub restoreRecommendations(event as object)
+    event.getRoSGNode().unobserveFieldScoped("closed")
+    m.related.setFocus(true)
 end sub
 
 ' A variant's state for the title (films) or a season (shows)
@@ -315,6 +350,21 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+    if m.relatedPanel.visible
+        if key = KeyCode.BACK or key = KeyCode.UP
+            m.relatedPanel.visible = false
+            m.list.setFocus(true)
+        end if
+        return true
+    end if
+    if m.preview.visible and m.related.hasItems and m.list.isInFocusChain()
+        if key = KeyCode.RIGHT or (key = KeyCode.DOWN and not m.grid.visible)
+            m.top.findNode("relatedTitle").text = tr("More Like This") + " · " + m.top.name
+            m.relatedPanel.visible = true
+            m.related.setFocus(true)
+            return true
+        end if
+    end if
     if m.preview.visible and m.grid.visible
         if m.grid.isInFocusChain() and (key = KeyCode.UP or key = KeyCode.BACK)
             m.list.setFocus(true)

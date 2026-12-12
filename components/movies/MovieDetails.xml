@@ -101,6 +101,7 @@
     <MovieOptions id="movieOptions" visible="false" />
 
     <!-- "Cast and Crew" row -->
+    <Label id="relatedHint" visible="false" translation="[100,955]" width="1100" height="44" font="font:SmallSystemFont" />
     <extrasSlider id="movieExtras" visible="false" />
   </children>
   <interface>

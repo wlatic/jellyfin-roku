@@ -28,6 +28,12 @@
       numRows="8"
       vertFocusAnimationStyle="floatingFocus" />
     <Label id="hint" translation="[550, 900]" width="820" font="font:SmallestSystemFont" color="0xAAAAAAFF" />
+    <Group id="relatedPanel" visible="false">
+      <Rectangle width="1920" height="1080" color="0x070A10ED" />
+      <ScrollingText id="relatedTitle" translation="[100,150]" maxWidth="1700" height="60" font="font:MediumBoldSystemFont" />
+      <ExtrasRowList id="related" translation="[100,310]" numRows="1" showRowLabel="false"
+        showRowCounter="true" itemComponentName="ExtrasItem" />
+    </Group>
   </children>
   <interface>
     <field id="itemId" type="string" />

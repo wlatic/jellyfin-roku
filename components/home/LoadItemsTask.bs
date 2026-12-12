@@ -589,11 +589,6 @@ function loadMoreLikeThis() as object
         results.push(tmp)
     end for
 
-    ' Then TMDB's recommendations not in the library (through Seerr), offered for download.
-    for each extra in seerrNotInLibrary(m.top.itemId, 20)
-        results.push(extra)
-    end for
-
     return results
 end function
 
@@ -608,6 +603,11 @@ function seerrNotInLibrary(itemId as string, limit as integer) as object
     if not isValidAndNotEmpty(tmdb) then return results
     kind = isStringEqual(chainLookupReturn(item, "Type", ""), "Series") ? "tv" : "movie"
 
+    return relatedDownloads(kind, tmdb, limit)
+end function
+
+function relatedDownloads(kind as string, tmdb as string, limit as integer) as object
+    results = []
     data = seerrRequest("GET", "/" + kind + "/" + tmdb + "/recommendations?page=1")
     if not isChainValid(data, "results") then return results
     for each title in data.results
@@ -1352,6 +1352,15 @@ sub loadItems()
 
     if isStringEqual(m.top.itemsToLoad, "people")
         m.top.content = loadPeople()
+        return
+    end if
+
+    if isStringEqual(m.top.itemsToLoad, "relatedDownloads")
+        if isChainValid(m.top, "metadata.tmdb")
+            m.top.content = relatedDownloads(m.top.metadata.kind, m.top.metadata.tmdb, 20)
+        else
+            m.top.content = seerrNotInLibrary(m.top.itemId, 20)
+        end if
         return
     end if
 

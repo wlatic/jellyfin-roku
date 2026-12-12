@@ -97,9 +97,19 @@ sub loadParts(data as object)
 
     m.top.content = CreateObject("roSGNode", "ContentNode")
 
+    m.top.hasRecommendations = false
+    m.localRowCount = 0
     m.top.parentId = data.id
     m.people = data.People
     m.LoadPeopleTask.peopleList = m.people
+
+    m.LikeThisTask.itemId = m.top.parentId
+    m.LikeThisTask.control = TaskControl.RUN
+    if isStringEqual(data.type, "Series") or isStringEqual(data.type, "Movie")
+        startRelatedDownloads(data.id, invalid)
+    else if isStringEqual(data.type, "Episode") and isValidAndNotEmpty(data.SeriesId)
+        startRelatedDownloads(data.SeriesId, invalid)
+    end if
 
     m.SpecialFeaturesTask.itemId = m.top.parentId
     m.SpecialFeaturesTask.control = TaskControl.RUN
@@ -136,44 +146,82 @@ sub onPeopleLoaded()
         end for
         addRowSize([234, 372])
     end if
-    m.LikeThisTask.itemId = m.top.parentId
-    m.LikeThisTask.control = TaskControl.RUN
+end sub
+
+sub startRelatedDownloads(itemId as string, metadata as dynamic)
+    if isValid(m.relatedTask)
+        m.relatedTask.unobserveField("content")
+        m.relatedTask.control = TaskControl.STOP
+    end if
+    m.relatedTask = CreateObject("roSGNode", "LoadItemsTask")
+    m.relatedTask.itemsToLoad = "relatedDownloads"
+    m.relatedTask.itemId = itemId
+    if isValid(metadata) then m.relatedTask.metadata = metadata
+    m.relatedTask.observeField("content", "onDownloadsLoaded")
+    m.relatedTask.control = TaskControl.RUN
+end sub
+
+sub loadPreviewRecommendations(metadata as object)
+    m.top.content = CreateObject("roSGNode", "ContentNode")
+    startRelatedDownloads("", metadata)
+end sub
+
+sub onDownloadsLoaded()
+    data = m.relatedTask.content
+    m.relatedTask.unobserveField("content")
+    if not isValidAndNotEmpty(data) then return
+    row = CreateObject("roSGNode", "ContentNode")
+    row.title = tr("More Like This") + " · " + tr("Not in your library")
+    for each item in data
+        item.id = item.json.Id
+        item.labelText = item.json.Name
+        item.type = "SeerrTitle"
+        row.appendChild(item)
+    end for
+    insertRecommendations(row, [234, 396], m.localRowCount ?? 0)
+end sub
+
+' Once browsing begins, append late results to keep the focused tile in place.
+sub insertRecommendations(row as object, size as object, index as integer)
+    if m.top.isInFocusChain() or isValidAndNotEmpty(m.top.seasonID)
+        addRowSize(size)
+        m.top.content.appendChild(row)
+    else
+        sizes = m.top.rowItemSize ?? []
+        sizes.unshift(size)
+        if index = 1
+            sizes[0] = sizes[1]
+            sizes[1] = size
+        end if
+        m.top.rowItemSize = sizes
+        m.top.content.insertChild(row, index)
+    end if
+    m.top.hasItems = true
+    m.top.hasRecommendations = true
 end sub
 
 sub onLikeThisLoaded()
     data = m.LikeThisTask.content
     m.LikeThisTask.unobserveField("content")
-
-    if isValidAndNotEmpty(data)
-        if not m.top.hasItems then m.top.hasItems = true
-        row = m.top.content.createChild("ContentNode")
-        row.Title = tr("More Like This")
-        for each item in data
-            item.Id = item.json.LookupCI("Id")
-            item.labelText = item.json.LookupCI("Name")
-            if isStringEqual(item.json.LookupCI("Type"), "SeerrTitle")
-                ' Not in the library: says what selecting it does.
-                item.Type = "SeerrTitle"
-                row.appendChild(item)
-                continue for
-            end if
-            if isValid(item.json.LookupCI("ProductionYear"))
-                item.subTitle = stri(item.json.LookupCI("ProductionYear"))
-            else if isValid(item.json.LookupCI("PremiereDate"))
-                premierYear = CreateObject("roDateTime")
-                premierYear.FromISO8601String(item.json.LookupCI("PremiereDate"))
-                item.subTitle = stri(premierYear.GetYear())
-            end if
-            item.Type = item.json.LookupCI("Type")
-            row.appendChild(item)
-        end for
-
-        if isStringEqual(data[0].json.LookupCI("Type"), ItemType.MUSICVIDEO)
-            addRowSize([400, 330])
-        else
-            addRowSize([234, 396])
+    if not isValidAndNotEmpty(data) then return
+    row = CreateObject("roSGNode", "ContentNode")
+    row.title = tr("More Like This")
+    for each item in data
+        item.id = item.json.Id
+        item.labelText = item.json.Name
+        if isValid(item.json.ProductionYear)
+            item.subTitle = stri(item.json.ProductionYear)
+        else if isValid(item.json.PremiereDate)
+            premierYear = CreateObject("roDateTime")
+            premierYear.FromISO8601String(item.json.PremiereDate)
+            item.subTitle = stri(premierYear.GetYear())
         end if
-    end if
+        item.type = item.json.Type
+        row.appendChild(item)
+    end for
+    size = isStringEqual(data[0].json.Type, ItemType.MUSICVIDEO) ? [400, 330] : [234, 396]
+    insertRecommendations(row, size, 0)
+    m.localRowCount = 1
 end sub
 
 function onSpecialFeaturesLoaded()

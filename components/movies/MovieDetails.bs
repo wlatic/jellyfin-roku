@@ -34,6 +34,8 @@ sub init()
     m.container = m.top.findnode("container")
     m.extrasGrp = m.top.findnode("extrasGrp")
     m.extrasGrid = m.top.findNode("extrasGrid")
+    m.extrasGrid.observeField("hasRecommendations", "updateRecommendationHint")
+    m.extrasGrid.observeField("focusedChild", "updateRecommendationHint")
     m.top.optionsAvailable = false
 
     m.movieExtras = m.top.findnode("movieExtras")
@@ -144,6 +146,12 @@ sub removeTelevisionGoToButtons()
     end if
 
     calculateButtonThumbProperties()
+end sub
+
+sub updateRecommendationHint()
+    hint = m.top.findNode("relatedHint")
+    hint.text = "✱  " + tr("More Like This")
+    hint.visible = m.extrasGrid.hasRecommendations and not m.extrasGrid.isInFocusChain()
 end sub
 
 sub onMovieExtrasHasItems()
