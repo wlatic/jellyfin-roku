@@ -201,6 +201,8 @@ sub itemContentChanged()
         return
     end if
 
+    if itemData.json.hybridContinue = true then showContinueStatus(itemData)
+
     if inArray([ItemType.EPISODE, ItemType.RECORDING], itemDataType)
         displayEpisodeInfo(localGlobal, itemData)
         return
@@ -484,6 +486,25 @@ sub displayProgramInfo(itemData as object)
     ' Set Episode title if available
     if isValid(itemData.json.EpisodeTitle)
         m.itemTextExtra.text = itemData.json.EpisodeTitle
+    end if
+end sub
+
+sub showContinueStatus(itemData as object)
+    duration = itemData.json.RunTimeTicks ?? 0
+    position = chainLookupReturn(itemData.json, "UserData.PlaybackPositionTicks", 0)
+    progress = itemData.PlayedPercentage
+    if position > 0 or progress > 0
+        label = tr("Resume")
+        if duration > 0
+            remaining = duration - position
+            if position = 0 then remaining = duration * (1 - progress / 100)
+            if remaining > 0 then label = (-int(-remaining / 600000000)).toStr() + " " + tr("min left")
+        end if
+        showBannerStrip(label, "0x174B72FF")
+    else if isStringEqual(itemData.type, "Episode")
+        showBannerStrip(tr("Next Up"), "0x303744FF")
+    else if duration > 0
+        showBannerStrip(int(duration / 600000000).toStr() + " min", "0x303744FF")
     end if
 end sub
 

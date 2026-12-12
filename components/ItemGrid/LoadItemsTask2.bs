@@ -614,10 +614,13 @@ function focusedExploreTitles(focus as object, lastPage as integer) as object
 end function
 
 ' seerrExploreTile: one Seerr title as an Explore tile.
-function seerrExploreTile(mediaType as string, tmdbId as string, title as object) as object
+function seerrExploreTile(mediaType as string, tmdbId as string, title as object, reason = "" as string) as object
     name = title.LookupCI("title") ?? title.LookupCI("name") ?? ""
     tmp = CreateObject("roSGNode", "MovieData")
-    tmp.json = seerrExploreJson("seerr-" + mediaType + "-" + tmdbId, name, title)
+    details = seerrExploreJson("seerr-" + mediaType + "-" + tmdbId, name, title)
+    if reason <> "" then details.Overview = reason + chr(10) + details.Overview
+    ' Assigning MovieData.json resets the type and poster. Set both overrides last.
+    tmp.json = details
     tmp.id = "seerr-" + mediaType + "-" + tmdbId
     tmp.title = name
     tmp.Type = "SeerrTitle"
@@ -1046,11 +1049,8 @@ function watchedTvExplore(libraryId as string, played as object, limit as intege
                 key = title.id.toStr()
                 if seen.DoesExist(key) then continue while
                 seen[key] = true
-                tile = seerrExploreTile("tv", key, title)
-                details = tile.json
-                details.Overview = tr("Because you watched") + " " + group.name + chr(10) + details.Overview
-                tile.json = details
-                results.push(tile)
+                reason = tr("Because you watched") + " " + group.name
+                results.push(seerrExploreTile("tv", key, title, reason))
                 more = true
                 exit while
             end while

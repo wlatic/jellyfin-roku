@@ -312,11 +312,22 @@ function loadHomeScreenSection() as object
                 ParentIndexNumber: item.LookupCI("ParentIndexNumber"),
                 IndexNumber: item.LookupCI("IndexNumber"),
                 ChildCount: item.LookupCI("ChildCount"),
+                RunTimeTicks: item.LookupCI("RunTimeTicks"),
+                hybridContinue: isStringEqual(section, "ContinueWatchingNextUp"),
                 Status: item.LookupCI("Status"),
                 UserData: item.LookupCI("UserData")
             }
             json.Append(ItemImageFields(item))
             tmp.json = json
+            if json.hybridContinue
+                position = chainLookupReturn(json, "UserData.PlaybackPositionTicks", 0)
+                duration = json.RunTimeTicks ?? 0
+                if duration > 0 and position > 0
+                    tmp.PlayedPercentage = (position / duration) * 100
+                else
+                    tmp.PlayedPercentage = chainLookupReturn(json, "UserData.PlayedPercentage", 0)
+                end if
+            end if
             results.push(tmp)
         end if
         nextItem:
