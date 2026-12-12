@@ -29,6 +29,12 @@ sub loadDetails()
         m.top.details = { ok: false }
         return
     end if
+    genres = []
+    for each genre in title.LookupCI("genres") ?? []
+        if isValidAndNotEmpty(genre.name) then genres.push(genre.name)
+        if genres.count() = 3 then exit for
+    end for
+    date = title.LookupCI("firstAirDate") ?? title.LookupCI("releaseDate") ?? ""
     settings = seerrRequest("GET", "/settings/public") ?? {}
     me = seerrRequest("GET", "/auth/me") ?? {}
     permissions = me.LookupCI("permissions") ?? 0
@@ -40,6 +46,10 @@ sub loadDetails()
     requests = info.LookupCI("requests") ?? []
     details = {
         ok: true,
+        overview: title.LookupCI("overview") ?? "",
+        poster: title.LookupCI("posterPath") ?? "",
+        year: Left(date, 4),
+        genres: genres.join(" · "),
         can4k: serviceOn and allowed,
         partialSeasons: settings.LookupCI("partialRequestsEnabled") <> false,
         hd: variantState(info.LookupCI("status"), requests, false, -1),

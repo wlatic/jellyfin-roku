@@ -2291,10 +2291,7 @@ sub offerSeerrRequest(selectedItem as object)
     if not isValidAndNotEmpty(name) then name = selectedItem.labelText
     if not isValidAndNotEmpty(name) then name = chainLookupReturn(selectedItem, "json.name", "")
     if not isValidAndNotEmpty(name) then name = chainLookupReturn(selectedItem, "json.Name", "")
-    if isTitleRequested(selectedItem)
-        m.global.sceneManager.callFunc("standardDialog", name, { data: ["<p>" + tr("Already requested. It will appear in your library when it has downloaded.") + "</p>"] })
-    else if parts.count() = 3
-        ' HD or 4K, and for a show which seasons, as Seerr's own request sheet
+    if parts.count() = 3
         dialog = CreateObject("roSGNode", "SeerrRequestDialog")
         dialog.itemId = selectedItem.id
         dialog.name = name

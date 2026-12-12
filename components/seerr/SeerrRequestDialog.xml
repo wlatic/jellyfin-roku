@@ -6,6 +6,12 @@
     <Rectangle id="panel" color="0x161616FF" translation="[510, 120]" width="900" height="840" />
     <Label id="heading" translation="[550, 150]" width="820" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
     <Label id="subheading" translation="[550, 210]" width="820" wrap="true" maxLines="2" font="font:SmallestSystemFont" color="0xAAAAAAFF" />
+    <Group id="preview" visible="false">
+      <Poster id="art" translation="[550,285]" width="254" height="381" loadWidth="254" loadHeight="381" loadDisplayMode="scaleToFit" />
+      <Label id="synopsis" translation="[832,285]" width="538" height="400" vertAlign="top" wrap="true" maxLines="12" color="0xEEEEEEFF">
+        <Font role="font" uri="font:SystemFontFile" size="26" />
+      </Label>
+    </Group>
     <MarkupList
       id="options"
       translation="[550, 280]"

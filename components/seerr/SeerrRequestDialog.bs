@@ -11,12 +11,13 @@ sub init()
     m.details = invalid
     m.is4k = false
     m.selected = {}
-    m.done = false
+    m.preview = m.top.findNode("preview")
+    m.choosing = false
 end sub
 
 sub open(_ = invalid as dynamic)
     m.heading.text = m.top.name
-    m.subheading.text = tr("Checking what can be requested…")
+    m.subheading.text = tr("Loading details…")
     m.hint.text = tr("Back to close")
     showOptions([button(tr("Cancel"), "cancel")])
     m.list.setFocus(true)
@@ -36,12 +37,48 @@ end function
 sub onDetailsLoaded()
     m.details = m.task.details
     if not isValid(m.details) or m.details.ok <> true
-        m.subheading.text = tr("Seerr can't be reached right now. Try again in a little while.")
-        showOptions([button(tr("Close"), "cancel")])
+        showPreview()
         return
     end if
     resetSelection()
-    rebuild(0)
+    showPreview()
+end sub
+
+sub showPreview()
+    m.choosing = false
+    m.preview.visible = true
+    m.list.numRows = 2
+    m.list.translation = [550, 720]
+    m.hint.text = tr("Back to close")
+    overview = chainLookupReturn(m.top.sourceNode, "json.Overview", "")
+    poster = m.top.sourceNode.LookupCI("posterUrl") ?? ""
+    meta = [isTv() ? tr("TV Show") : tr("Movie")]
+    actions = []
+    loaded = isValid(m.details) and m.details.ok = true
+    if loaded
+        if isValidAndNotEmpty(m.details.overview) then overview = m.details.overview
+        if isValidAndNotEmpty(m.details.poster) then poster = "https://image.tmdb.org/t/p/w300" + m.details.poster
+        if isValidAndNotEmpty(m.details.year) then meta.push(m.details.year)
+        if isValidAndNotEmpty(m.details.genres) then meta.push(m.details.genres)
+    end if
+    if isTitleRequested(m.top.sourceNode)
+        m.hint.text = tr("Already requested. It will appear in your library when it has downloaded.")
+    else if loaded
+        actions.push(button(tr("Download options"), "options"))
+    else
+        m.hint.text = tr("Seerr can't be reached right now. Try again in a little while.")
+    end if
+    m.subheading.text = meta.join(" · ")
+    m.top.findNode("art").uri = poster
+    synopsis = m.top.findNode("synopsis")
+    if not isValidAndNotEmpty(poster)
+        synopsis.translation = [550, 285]
+        synopsis.width = 820
+    end if
+    synopsis.text = isValidAndNotEmpty(overview) ? overview : tr("No synopsis available.")
+    actions.push(button(tr("Close"), "cancel"))
+    showOptions(actions)
+    m.list.jumpToItem = 0
 end sub
 
 ' A variant's state for the title (films) or a season (shows)
@@ -107,7 +144,7 @@ sub rebuild(focusIndex as integer)
     showOptions(options)
     if focusIndex >= options.Count() then focusIndex = options.Count() - 1
     m.list.jumpToItem = focusIndex
-    m.hint.text = tr("OK to tick or untick · Back to close")
+    m.hint.text = tr("Back to synopsis")
 end sub
 
 function variantName() as string
@@ -138,7 +175,13 @@ sub onOptionSelected()
     if not isValid(m.options) or index < 0 or index >= m.options.Count() then return
     entry = m.options[index]
     if entry.kind = "button"
-        if entry.action = "request"
+        if entry.action = "options"
+            m.preview.visible = false
+            m.choosing = true
+            m.list.numRows = 8
+            m.list.translation = [550, 280]
+            rebuild(0)
+        else if entry.action = "request"
             submit()
         else
             close()
@@ -167,6 +210,7 @@ sub onOptionSelected()
 end sub
 
 sub submit()
+    m.choosing = false
     seasons = []
     for each key in m.selected
         seasons.push(Val(key))
@@ -214,7 +258,11 @@ end sub
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
     if key = KeyCode.BACK
-        close()
+        if m.choosing
+            showPreview()
+        else
+            close()
+        end if
         return true
     end if
     ' Keep the remote inside the dialog
