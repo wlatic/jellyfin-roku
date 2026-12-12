@@ -145,6 +145,7 @@ sub onPeopleLoaded()
 end sub
 
 sub loadSeriesRecommendations(seriesId as string)
+    m.top.itemSize = [1710, 450]
     m.top.content = CreateObject("roSGNode", "ContentNode")
     m.localRowCount = 0
     loadRecommendations(seriesId, "Series", invalid)
@@ -200,12 +201,13 @@ sub insertRecommendations(row as object, size as object, index as integer)
         addRowSize(size)
         m.top.content.appendChild(row)
     else
-        sizes = m.top.rowItemSize ?? []
-        sizes.unshift(size)
-        if index = 1
-            sizes[0] = sizes[1]
-            sizes[1] = size
-        end if
+        ' SceneGraph returns a fixed-size array. Build a new one in content order.
+        sizes = []
+        for each existingSize in m.top.rowItemSize
+            if sizes.count() = index then sizes.push(size)
+            sizes.push(existingSize)
+        end for
+        if sizes.count() = index then sizes.push(size)
         m.top.rowItemSize = sizes
         m.top.content.insertChild(row, index)
     end if
