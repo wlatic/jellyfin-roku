@@ -1,0 +1,7 @@
+sub renderSeason()
+    item = m.top.itemContent
+    if item = invalid then return
+    m.top.findNode("cover").uri = item.hdPosterUrl
+    m.top.findNode("season").text = item.title
+    m.top.findNode("count").text = item.description
+end sub

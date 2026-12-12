@@ -12,6 +12,8 @@ sub init()
     m.is4k = false
     m.selected = {}
     m.preview = m.top.findNode("preview")
+    m.grid = m.top.findNode("seasonGrid")
+    m.grid.observeField("itemSelected", "onSeasonSelected")
     m.choosing = false
 end sub
 
@@ -36,31 +38,74 @@ end function
 
 sub onDetailsLoaded()
     m.details = m.task.details
-    if not isValid(m.details) or m.details.ok <> true
-        showPreview()
-        return
-    end if
-    resetSelection()
+    if not isValid(m.details) then m.details = { ok: false }
+    if m.details.ok = true then resetSelection()
+    populatePreview()
     showPreview()
+end sub
+
+sub addDetail(icon as string, value as string, maxWidth as integer)
+    if value = "" then return
+    row = m.top.findNode("metadata").createChild("LayoutGroup")
+    row.layoutDirection = "horiz"
+    row.itemSpacings = [12]
+    image = row.createChild("Poster")
+    image.uri = "pkg:/images/" + icon + ".png"
+    image.width = 35
+    image.height = 35
+    label = row.createChild("ScrollingText")
+    label.font = "font:MediumSystemFont"
+    label.font.size = 23
+    label.maxWidth = maxWidth
+    label.height = 35
+    label.vertAlign = "center"
+    label.text = value
+end sub
+
+sub populatePreview()
+    m.top.findNode("detailTitle").text = m.top.name
+    overview = chainLookupReturn(m.top.sourceNode, "json.Overview", "")
+    poster = m.top.sourceNode.LookupCI("posterUrl") ?? ""
+    content = CreateObject("roSGNode", "ContentNode")
+    if isValid(m.details) and m.details.ok = true
+        info = m.details
+        if isValidAndNotEmpty(info.overview) then overview = info.overview
+        if info.poster <> "" then poster = "https://image.tmdb.org/t/p/w300" + info.poster
+        if info.backdrop <> "" then m.top.findNode("backdrop").uri = "https://image.tmdb.org/t/p/w1280" + info.backdrop
+        if info.runtime > 0 then addDetail("icons/35px/clock", info.runtime.toStr() + " min", 110)
+        if info.episodes > 0 then addDetail("icons/35px/tv", info.episodes.toStr() + " " + tr("episodes"), 175)
+        addDetail("icons/35px/calendar", info.year, 70)
+        addDetail("icons/35px/rating", info.rating, 110)
+        if info.score > 0 then addDetail("sharp_star_white_18dp", (int(info.score * 10) / 10).toStr(), 60)
+        addDetail("icons/35px/antenna", info.network, 145)
+        addDetail("icons/35px/genre", info.genres, 245)
+        credits = []
+        if info.status <> "" then credits.push(info.status)
+        if info.castNames <> "" then credits.push(tr("Cast") + " · " + info.castNames)
+        m.top.findNode("credits").text = credits.join("     ")
+        for each season in info.seasons
+            node = content.createChild("ContentNode")
+            node.title = tr("Season") + " " + season.number.toStr()
+            node.description = season.episodes.toStr() + " " + tr("episodes")
+            node.hdPosterUrl = season.poster = "" ? poster : "https://image.tmdb.org/t/p/w300" + season.poster
+        end for
+    end if
+    m.grid.content = content
+    m.grid.visible = content.getChildCount() > 0
+    m.top.findNode("art").uri = poster
+    m.top.findNode("synopsis").text = isValidAndNotEmpty(overview) ? overview : tr("No synopsis available.")
 end sub
 
 sub showPreview()
     m.choosing = false
     m.preview.visible = true
     m.list.numRows = 2
-    m.list.translation = [550, 720]
+    m.list.translation = [100, 404]
+    m.hint.translation = [100, 980]
+    m.hint.width = 1720
     m.hint.text = tr("Back to close")
-    overview = chainLookupReturn(m.top.sourceNode, "json.Overview", "")
-    poster = m.top.sourceNode.LookupCI("posterUrl") ?? ""
-    meta = [isTv() ? tr("TV Show") : tr("Movie")]
     actions = []
     loaded = isValid(m.details) and m.details.ok = true
-    if loaded
-        if isValidAndNotEmpty(m.details.overview) then overview = m.details.overview
-        if isValidAndNotEmpty(m.details.poster) then poster = "https://image.tmdb.org/t/p/w300" + m.details.poster
-        if isValidAndNotEmpty(m.details.year) then meta.push(m.details.year)
-        if isValidAndNotEmpty(m.details.genres) then meta.push(m.details.genres)
-    end if
     if isTitleRequested(m.top.sourceNode)
         m.hint.text = tr("Already requested. It will appear in your library when it has downloaded.")
     else if loaded
@@ -68,14 +113,6 @@ sub showPreview()
     else
         m.hint.text = tr("Seerr can't be reached right now. Try again in a little while.")
     end if
-    m.subheading.text = meta.join(" · ")
-    m.top.findNode("art").uri = poster
-    synopsis = m.top.findNode("synopsis")
-    if not isValidAndNotEmpty(poster)
-        synopsis.translation = [550, 285]
-        synopsis.width = 820
-    end if
-    synopsis.text = isValidAndNotEmpty(overview) ? overview : tr("No synopsis available.")
     actions.push(button(tr("Close"), "cancel"))
     showOptions(actions)
     m.list.jumpToItem = 0
@@ -170,17 +207,38 @@ sub showOptions(options as object)
     m.list.content = content
 end sub
 
+sub openOptions(index as integer)
+    m.preview.visible = false
+    m.choosing = true
+    m.hint.translation = [550, 900]
+    m.hint.width = 820
+    m.list.numRows = 8
+    m.list.translation = [550, 280]
+    rebuild(index)
+    m.list.setFocus(true)
+end sub
+
+sub onSeasonSelected()
+    if isTitleRequested(m.top.sourceNode) then return
+    index = m.grid.itemSelected
+    if index < 0 or index >= m.details.seasons.count() then return
+    season = m.details.seasons[index]
+    if m.details.partialSeasons
+        m.selected = {}
+        if stateOf(season) = "" then m.selected[season.number.toStr()] = true
+    end if
+    if m.details.can4k then index++
+    if m.details.partialSeasons and m.details.seasons.count() > 1 then index++
+    openOptions(index)
+end sub
+
 sub onOptionSelected()
     index = m.list.itemSelected
     if not isValid(m.options) or index < 0 or index >= m.options.Count() then return
     entry = m.options[index]
     if entry.kind = "button"
         if entry.action = "options"
-            m.preview.visible = false
-            m.choosing = true
-            m.list.numRows = 8
-            m.list.translation = [550, 280]
-            rebuild(0)
+            openOptions(0)
         else if entry.action = "request"
             submit()
         else
@@ -257,6 +315,15 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+    if m.preview.visible and m.grid.visible
+        if m.grid.isInFocusChain() and (key = KeyCode.UP or key = KeyCode.BACK)
+            m.list.setFocus(true)
+            return true
+        else if m.list.isInFocusChain() and key = KeyCode.DOWN
+            m.grid.setFocus(true)
+            return true
+        end if
+    end if
     if key = KeyCode.BACK
         if m.choosing
             showPreview()

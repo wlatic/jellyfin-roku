@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="SeerrSeasonCard" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="renderSeason" />
+    <field id="width" type="float" />
+    <field id="height" type="float" />
+  </interface>
+  <children>
+    <Rectangle width="190" height="260" color="0x20242AFF" />
+    <Poster id="cover" width="190" height="260" loadWidth="190" loadHeight="260" loadDisplayMode="scaleToZoom" />
+    <Label id="season" translation="[0,264]" width="190" height="31" font="font:SmallestBoldSystemFont" />
+    <Label id="count" translation="[0,295]" width="190" height="30" font="font:SmallestSystemFont" color="0xCCCCCCFF" />
+  </children>
+</component>

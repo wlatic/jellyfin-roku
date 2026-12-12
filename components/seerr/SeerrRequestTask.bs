@@ -35,6 +35,18 @@ sub loadDetails()
         if genres.count() = 3 then exit for
     end for
     date = title.LookupCI("firstAirDate") ?? title.LookupCI("releaseDate") ?? ""
+    minutes = title.LookupCI("runtime") ?? 0
+    runtimes = title.LookupCI("episodeRunTime") ?? []
+    if isTv and runtimes.count() > 0 then minutes = runtimes[0]
+    if isTv and minutes = 0 then minutes = chainLookupReturn(title, "lastEpisodeToAir.runtime", 0)
+    networks = title.LookupCI("networks") ?? []
+    network = ""
+    if networks.count() > 0 then network = networks[0].name ?? ""
+    castNames = []
+    for each person in chainLookupReturn(title, "credits.cast", [])
+        if isValidAndNotEmpty(person.name) then castNames.push(person.name)
+        if castNames.count() = 5 then exit for
+    end for
     settings = seerrRequest("GET", "/settings/public") ?? {}
     me = seerrRequest("GET", "/auth/me") ?? {}
     permissions = me.LookupCI("permissions") ?? 0
@@ -46,6 +58,14 @@ sub loadDetails()
     requests = info.LookupCI("requests") ?? []
     details = {
         ok: true,
+        backdrop: title.LookupCI("backdropPath") ?? "",
+        runtime: minutes,
+        episodes: title.LookupCI("numberOfEpisodes") ?? 0,
+        rating: certification(title),
+        score: title.LookupCI("voteAverage") ?? 0,
+        network: network,
+        status: title.LookupCI("status") ?? "",
+        castNames: castNames.join(", "),
         overview: title.LookupCI("overview") ?? "",
         poster: title.LookupCI("posterPath") ?? "",
         year: Left(date, 4),
@@ -67,6 +87,7 @@ sub loadDetails()
             if number <= 0 or episodes <= 0 then continue for
             known = seasonInfo.LookupCI(number.toStr()) ?? {}
             details.seasons.push({
+                poster: season.LookupCI("posterPath") ?? "",
                 number: number,
                 episodes: episodes,
                 hd: variantState(known.LookupCI("status"), requests, false, number),
@@ -76,6 +97,19 @@ sub loadDetails()
     end if
     m.top.details = details
 end sub
+
+function certification(title as object) as string
+    for each entry in chainLookupReturn(title, "contentRatings.results", [])
+        if isStringEqual(entry.iso_3166_1, "US") then return entry.rating ?? ""
+    end for
+    for each entry in chainLookupReturn(title, "releaseDates.results", [])
+        if not isStringEqual(entry.iso_3166_1, "US") then continue for
+        for each release in entry.release_dates ?? []
+            if isValidAndNotEmpty(release.certification) then return release.certification
+        end for
+    end for
+    return ""
+end function
 
 ' variantState: "" when it can be requested, else why not ("available", "partial", "requested").
 ' A failed or declined request does not count, so it can be asked for again.

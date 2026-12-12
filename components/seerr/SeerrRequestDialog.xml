@@ -7,10 +7,17 @@
     <Label id="heading" translation="[550, 150]" width="820" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
     <Label id="subheading" translation="[550, 210]" width="820" wrap="true" maxLines="2" font="font:SmallestSystemFont" color="0xAAAAAAFF" />
     <Group id="preview" visible="false">
-      <Poster id="art" translation="[550,285]" width="254" height="381" loadWidth="254" loadHeight="381" loadDisplayMode="scaleToFit" />
-      <Label id="synopsis" translation="[832,285]" width="538" height="400" vertAlign="top" wrap="true" maxLines="12" color="0xEEEEEEFF">
-        <Font role="font" uri="font:SystemFontFile" size="26" />
+      <Rectangle width="1920" height="1080" color="0x111318FF" />
+      <Poster id="backdrop" width="1920" height="1080" loadWidth="1280" loadHeight="720" loadDisplayMode="scaleToZoom" opacity="0.32" />
+      <ScrollingText id="detailTitle" translation="[100,100]" maxWidth="1380" height="50" font="font:MediumBoldSystemFont" />
+      <LayoutGroup id="metadata" translation="[100,170]" layoutDirection="horiz" itemSpacings="[25]" />
+      <Label id="synopsis" translation="[100,230]" width="1350" height="165" vertAlign="top" wrap="true" maxLines="5" color="0xEEEEEEFF">
+        <Font role="font" uri="font:SystemFontFile" size="27" />
       </Label>
+      <Poster id="art" translation="[1515,100]" width="300" height="450" loadWidth="300" loadHeight="450" loadDisplayMode="scaleToFit" />
+      <Label id="credits" translation="[100,566]" width="1720" height="40" font="font:SmallSystemFont" />
+      <MarkupGrid id="seasonGrid" translation="[100,628]" itemComponentName="SeerrSeasonCard"
+        numColumns="8" numRows="1" itemSize="[190,325]" itemSpacing="[26,18]" vertFocusAnimationStyle="fixedFocus" />
     </Group>
     <MarkupList
       id="options"
