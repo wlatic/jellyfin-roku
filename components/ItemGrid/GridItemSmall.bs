@@ -10,6 +10,9 @@ sub init()
     m.title = m.top.findNode("title")
     m.posterText.font.size = 30
     m.title.font.size = 25
+    m.seriesPill = m.top.findNode("seriesPill")
+    m.seriesLabel = m.top.findNode("seriesLabel")
+    m.seriesLabel.font.size = 22
     m.backdrop = m.top.findNode("backdrop")
     m.playedIndicator = m.top.findNode("playedIndicator")
 
@@ -38,11 +41,15 @@ sub onHeightChanged()
         calculatedHeight -= 40
     end if
 
+    if m.seriesPill.visible
+        calculatedHeight = m.top.height - 78
+        m.seriesPill.translation = [0, calculatedHeight + 27]
+    end if
     m.backdrop.height = calculatedHeight
     m.itemPoster.height = calculatedHeight
     m.itemPoster.loadHeight = calculatedHeight
     m.posterText.height = calculatedHeight
-    m.title.translation = [0, calculatedHeight + 25]
+    m.title.translation = [0, m.seriesPill.visible ? calculatedHeight + 63 : calculatedHeight + 25]
     ' Bottom of the poster (the poster starts 23 down)
 end sub
 
@@ -51,6 +58,8 @@ sub onWidthChanged()
     m.itemPoster.width = m.top.width
     m.itemPoster.loadWidth = m.top.width
     m.posterText.width = m.top.width
+    m.seriesPill.width = m.top.width
+    m.seriesLabel.maxWidth = m.top.width - 24
     m.title.maxWidth = m.top.width
     m.itemIcon.translation = [m.top.width, 10]
     m.playedIndicator.translation = [m.top.width - m.playedIndicator.width, 22]
@@ -69,7 +78,14 @@ sub itemContentChanged()
 
     itemData = m.top.itemContent
 
+    m.seriesPill.visible = false
     if not isValid(itemData) then return
+    seriesName = itemData.LookupCI("recommendedSeriesName")
+    if isValidAndNotEmpty(seriesName)
+        m.seriesLabel.text = seriesName
+        m.seriesPill.visible = true
+    end if
+    onHeightChanged()
 
     ' New episode / New season strip for shows the user watches (tiles are reused).
     strip = m.top.findNode("newEpisodesStrip")
@@ -109,6 +125,10 @@ sub itemContentChanged()
     end if
 
     m.title.text = m.posterText.text
+    if m.seriesPill.visible
+        m.title.text = itemData.title
+        m.title.visible = true
+    end if
 
     'If Poster not loaded, ensure "blue box" is shown until loaded
     if m.itemPoster.loadStatus <> "ready"
@@ -149,12 +169,14 @@ function getPosterURL(itemData) as string
 end function
 
 sub focusChanged()
+    m.seriesLabel.repeatCount = m.top.itemHasFocus ? -1 : 0
     if m.top.itemHasFocus = true
         m.title.repeatCount = -1
     else
         m.title.repeatCount = 0
     end if
 
+    if m.seriesPill.visible then return
     if isValid(m.topParent.showItemTitles)
         if LCase(m.topParent.showItemTitles) = "showonhover"
             m.title.visible = m.top.itemHasFocus

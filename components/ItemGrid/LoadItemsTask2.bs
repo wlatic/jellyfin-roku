@@ -901,6 +901,9 @@ function recommendedRows() as object
             if count >= limit then exit for
             node = convertItem(item)
             if isValid(node)
+                if item.Type = "Episode" and isValidAndNotEmpty(item.LookupCI("SeriesName"))
+                    node.addFields({ recommendedSeriesName: item.SeriesName })
+                end if
                 row.appendChild(node)
                 count++
             end if

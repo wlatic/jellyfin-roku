@@ -4,6 +4,9 @@
     <Poster id="backdrop" translation="[0,23]" loadDisplayMode="scaleToZoom" uri="pkg:/images/white.9.png" />
     <Poster id="itemPoster" translation="[0,23]" loadDisplayMode="scaleToZoom" />
 
+    <Poster id="seriesPill" visible="false" uri="pkg:/images/pill.9.png" blendColor="0x303744FF" height="34">
+      <ScrollingText id="seriesLabel" translation="[12,0]" height="34" horizAlign="center" vertAlign="center" font="font:SmallBoldSystemFont" repeatCount="0" />
+    </Poster>
     <ScrollingText id="title" horizAlign="center" font="font:SmallSystemFont" repeatCount="0" />
 
     <Poster id="itemIcon" width="50" height="50" />
