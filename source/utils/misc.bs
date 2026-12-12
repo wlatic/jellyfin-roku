@@ -836,13 +836,17 @@ end function
 function resumeProgress(item as object) as float
     duration = item.RunTimeTicks ?? 0
     position = chainLookupReturn(item, "UserData.PlaybackPositionTicks", 0)
-    if duration > 0 and position > 0 then return (position / duration) * 100
-    return chainLookupReturn(item, "UserData.PlayedPercentage", 0)
+    percentage = chainLookupReturn(item, "UserData.PlayedPercentage", 0)
+    if percentage > 0 then return percentage
+    if duration > 0 and position > 0 then return (100.0 * position) / duration
+    return 0
 end function
 
 function remainingTimeLabel(item as object) as string
     duration = item.RunTimeTicks ?? 0
-    remaining = duration * (1 - resumeProgress(item) / 100)
+    position = chainLookupReturn(item, "UserData.PlaybackPositionTicks", 0)
+    remaining = duration - position
+    if position = 0 then remaining = duration * (1.0 - resumeProgress(item) / 100.0)
     if remaining <= 0 then return tr("Resume")
     return (-int(-remaining / 600000000)).toStr() + " " + tr("min left")
 end function
