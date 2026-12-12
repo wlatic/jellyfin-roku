@@ -161,6 +161,9 @@ end sub
 
 ' Using the user's cursor position, determine which dropdown is above them
 function getOverhangingButton(numColumns as integer, currFocusColumn as integer)
+    if numColumns <= 0 then return m.voiceBox
+    if currFocusColumn < 0 then currFocusColumn = 0
+    if currFocusColumn >= numColumns then currFocusColumn = numColumns - 1
     if numColumns = 4
         shortButtonList = [m.voiceBox, m.sortButton, m.filterButton, m.viewButton]
         return shortButtonList[currFocusColumn]
