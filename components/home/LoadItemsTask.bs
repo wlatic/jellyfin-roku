@@ -319,15 +319,7 @@ function loadHomeScreenSection() as object
             }
             json.Append(ItemImageFields(item))
             tmp.json = json
-            if json.hybridContinue
-                position = chainLookupReturn(json, "UserData.PlaybackPositionTicks", 0)
-                duration = json.RunTimeTicks ?? 0
-                if duration > 0 and position > 0
-                    tmp.PlayedPercentage = (position / duration) * 100
-                else
-                    tmp.PlayedPercentage = chainLookupReturn(json, "UserData.PlayedPercentage", 0)
-                end if
-            end if
+            if json.hybridContinue then tmp.PlayedPercentage = resumeProgress(json)
             results.push(tmp)
         end if
         nextItem:

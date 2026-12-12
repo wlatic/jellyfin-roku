@@ -833,6 +833,20 @@ end function
 
 ' showPosterPill: The small rounded tag in a poster's top-left corner (New episode, New season,
 ' Requested), sized to its text, as the Android app's badges. Colour says what it means.
+function resumeProgress(item as object) as float
+    duration = item.RunTimeTicks ?? 0
+    position = chainLookupReturn(item, "UserData.PlaybackPositionTicks", 0)
+    if duration > 0 and position > 0 then return (position / duration) * 100
+    return chainLookupReturn(item, "UserData.PlayedPercentage", 0)
+end function
+
+function remainingTimeLabel(item as object) as string
+    duration = item.RunTimeTicks ?? 0
+    remaining = duration * (1 - resumeProgress(item) / 100)
+    if remaining <= 0 then return tr("Resume")
+    return (-int(-remaining / 600000000)).toStr() + " " + tr("min left")
+end function
+
 sub showPosterPill(pill as object, text as string, color as string)
     if not isValid(pill) then return
     label = pill.findNode("newEpisodesText")

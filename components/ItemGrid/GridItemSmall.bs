@@ -16,6 +16,9 @@ sub init()
     m.backdrop = m.top.findNode("backdrop")
     m.playedIndicator = m.top.findNode("playedIndicator")
 
+    m.resumeTrack = m.top.findNode("resumeTrack")
+    m.resumeFill = m.top.findNode("resumeFill")
+    m.progress = 0
     m.itemPoster.observeField("loadStatus", "onPosterLoadStatusChanged")
 
     'Parent is MarkupGrid and it's parent is the ItemGrid
@@ -45,6 +48,7 @@ sub onHeightChanged()
         calculatedHeight = m.top.height - 78
         m.seriesPill.translation = [0, calculatedHeight + 27]
     end if
+    m.resumeTrack.translation = [0, calculatedHeight + 14]
     m.backdrop.height = calculatedHeight
     m.itemPoster.height = calculatedHeight
     m.itemPoster.loadHeight = calculatedHeight
@@ -54,6 +58,8 @@ sub onHeightChanged()
 end sub
 
 sub onWidthChanged()
+    m.resumeTrack.width = m.top.width
+    m.resumeFill.width = m.top.width * m.progress / 100
     m.backdrop.width = m.top.width
     m.itemPoster.width = m.top.width
     m.itemPoster.loadWidth = m.top.width
@@ -79,6 +85,8 @@ sub itemContentChanged()
     itemData = m.top.itemContent
 
     m.seriesPill.visible = false
+    m.resumeTrack.visible = false
+    m.progress = 0
     if not isValid(itemData) then return
     seriesName = itemData.LookupCI("recommendedSeriesName")
     if isValidAndNotEmpty(seriesName)
@@ -95,6 +103,13 @@ sub itemContentChanged()
     if isStringEqual(itemData.type, "SeerrTitle") and isTitleRequested(itemData)
         label = tr("Requested")
         color = "0x2E7D32FF"
+    end if
+    if itemData.LookupCI("recommendedResume") = true
+        label = remainingTimeLabel(itemData.json)
+        color = "0x174B72FF"
+        m.progress = resumeProgress(itemData.json)
+        m.resumeFill.width = m.top.width * m.progress / 100
+        m.resumeTrack.visible = m.progress > 0
     end if
     strip.visible = false
     if isValidAndNotEmpty(label) then showPosterPill(strip, label, color)
