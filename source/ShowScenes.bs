@@ -873,6 +873,7 @@ function CreateSeriesDetailsGroup(seriesID as string) as dynamic
     extras = group.findNode("extrasGrid")
     extras.observeFieldScoped("selectedItem", m.port)
     extras.callFunc("loadParts", seriesData.json)
+    loadShowRecommendations(group, seriesData.id)
 
     ' done building SeriesDetails view
     stopLoadingSpinner()
@@ -1032,6 +1033,12 @@ sub CreatePlaylistView(playlist as object)
     group.observeField("refreshPlaylistData", m.port)
 end sub
 
+sub loadShowRecommendations(group as object, seriesId as string)
+    row = group.findNode("showRecommendations")
+    row.observeFieldScoped("selectedItem", m.port)
+    row.callFunc("loadSeriesRecommendations", seriesId)
+end sub
+
 function CreateSeasonDetailsGroup(series as object, season as object) as dynamic
     ' validate series node
     if not isValid(series) or not isValid(series.id) then return invalid
@@ -1058,6 +1065,7 @@ function CreateSeasonDetailsGroup(series as object, season as object) as dynamic
     m.global.sceneManager.callFunc("pushScene", group)
     group.seasonData = seasonMetaData
     group.objects = TVEpisodes(series.id, season.id)
+    loadShowRecommendations(group, series.id)
     group.episodeObjects = group.objects
 
     group.observeField("refreshSeasonDetailsData", m.port)
@@ -1096,6 +1104,7 @@ function CreateSeasonDetailsGroupByID(seriesID as string, seasonID as string) as
     ' push scene asap (to prevent extra button presses when retriving series/movie info)
     group.seasonData = seasonMetaData
     group.objects = TVEpisodes(seriesID, seasonID)
+    loadShowRecommendations(group, seriesID)
     group.episodeObjects = group.objects
 
     group.observeField("refreshSeasonDetailsData", m.port)

@@ -13,6 +13,7 @@
     <field id="selectedItem" type="node" alwaysNotify="true" />
     <function name="loadParts" />
     <function name="loadPreviewRecommendations" />
+    <function name="loadSeriesRecommendations" />
     <function name="loadPersonVideos" />
   </interface>
 </component>

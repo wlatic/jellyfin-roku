@@ -1,3 +1,4 @@
+import "pkg:/components/tvshows/ShowRecommendations.bs"
 import "pkg:/source/constants/HomeRowItemSizes.bs"
 import "pkg:/source/enums/AnimationControl.bs"
 import "pkg:/source/enums/ColorPalette.bs"
@@ -8,11 +9,11 @@ import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
 
 sub init()
+    initShowRecommendations("seasons")
     m.top.optionsAvailable = false
     m.extrasSlider = m.top.findNode("tvSeasonExtras")
     m.getShuffleEpisodesTask = createObject("roSGNode", "getShuffleEpisodesTask")
     m.extrasSlider.visible = false
-    m.top.findNode("extrasGrid").observeField("hasRecommendations", "refreshExtrasLabel")
     m.seasons = m.top.findNode("seasons")
     m.seasons.focusBitmapBlendColor = chainLookupReturn(m.global.session, "user.settings.colorCursor", ColorPalette.HIGHLIGHT)
     m.overview = m.top.findNode("overview")
@@ -61,13 +62,6 @@ sub init()
     m.top.selectedButtonIndex = 0
 
     setFontSizes()
-end sub
-
-sub refreshExtrasLabel()
-    if m.top.findNode("extrasGrid").hasRecommendations and isValid(m.extras)
-        m.extras.width = 310
-        m.extras.text = tr("More Like This") + " + " + tr("Extras")
-    end if
 end sub
 
 sub onDisplayResumeButtonChange()
@@ -411,10 +405,11 @@ sub enterEpisodeListFullScreen()
     m.seasonListRectHeight.reverse = false
     m.seasonListRectWidth.reverse = false
     m.revealSeasonsAnimation.control = AnimationControl.START
-    m.seasons.clippingRect = "[-10,-10,2020,980]"
+    setRecommendationLayout(true)
 end sub
 
 sub exitEpisodeListFullScreen()
+    setRecommendationLayout(false)
     m.seasonListRect.color = ColorPalette.BLACK77
     m.toplevelTranslation.reverse = true
     m.seasonListRectTranslation.reverse = true
@@ -426,6 +421,7 @@ sub exitEpisodeListFullScreen()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    if press and handleRecommendationKey(key) then return true
     seasonRow = m.top.findNode("seasons")
     extrasSection = m.top.findNode("extrasGrid")
 

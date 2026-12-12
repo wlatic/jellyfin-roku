@@ -1,3 +1,4 @@
+import "pkg:/components/tvshows/ShowRecommendations.bs"
 import "pkg:/source/api/baserequest.bs"
 import "pkg:/source/api/Image.bs"
 import "pkg:/source/api/sdk.bs"
@@ -11,6 +12,7 @@ import "pkg:/source/utils/config.bs"
 import "pkg:/source/utils/misc.bs"
 
 sub init()
+    initShowRecommendations("picker")
     m.loadStatus = ViewLoadStatus.INIT
 
     m.top.optionsAvailable = false
@@ -496,10 +498,11 @@ sub enterEpisodeListFullScreen()
     m.seasonListRectWidth.reverse = false
     m.revealEpisodesAnimation.control = AnimationControl.START
     m.settingsButton.visible = false
-    m.rows.clippingRect = "[-10,-10,2020,980]"
+    setRecommendationLayout(true)
 end sub
 
 sub exitEpisodeListFullScreen()
+    setRecommendationLayout(false)
     m.seasonListRect.color = ColorPalette.BLACK77
     m.toplevelTranslation.reverse = true
     m.seasonListRectTranslation.reverse = true
@@ -536,6 +539,7 @@ end sub
 
 ' Handle navigation input from the remote and act on it
 function onKeyEvent(key as string, press as boolean) as boolean
+    if press and handleRecommendationKey(key) then return true
 
     if m.buttonGrp.isInFocusChain()
         if isStringEqual(key, KeyCode.UP)

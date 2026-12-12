@@ -1,0 +1,66 @@
+' Shared by the series and season detail screens. Keep the main grid usable
+' immediately, even when only one of the two recommendation sources responds.
+sub initShowRecommendations(gridId as string)
+    m.detailGrid = m.top.findNode(gridId)
+    m.recommendations = m.top.findNode("showRecommendations")
+    m.recommendationPanel = m.top.findNode("recommendationPanel")
+    m.recommendationHint = m.top.findNode("recommendationHint")
+    m.recommendationHint.text = "✱  " + tr("More Like This")
+    m.gridExpanded = false
+    m.recommendations.observeField("hasRecommendations", "onShowRecommendationsReady")
+end sub
+
+sub onShowRecommendationsReady()
+    if m.recommendations.hasRecommendations
+        row = m.recommendations.content.getChild(0)
+        titles = []
+        for each item in row.getChildren(-1, 0)
+            if titles.count() = 3 then exit for
+            if isValidAndNotEmpty(item.labelText) then titles.push(item.labelText)
+        end for
+        m.recommendationHint.text = "✱  " + tr("More Like This") + "     " + titles.join("   ·   ")
+    end if
+    setRecommendationLayout(m.gridExpanded)
+end sub
+
+sub setRecommendationLayout(expanded as boolean)
+    m.gridExpanded = expanded
+    ready = m.recommendations.hasRecommendations
+    m.recommendationPanel.visible = ready and expanded
+    m.recommendationHint.visible = ready and not expanded
+    if ready then m.detailGrid.vertFocusAnimationStyle = "fixedFocus"
+    if expanded
+        m.detailGrid.clippingRect = ready ? [-10, -10, 2020, 445] : [-10, -10, 2020, 980]
+    end if
+end sub
+
+function handleRecommendationKey(key as string) as boolean
+    if not m.recommendations.hasRecommendations then return false
+    if m.recommendations.isInFocusChain()
+        if key = KeyCode.BACK or (key = KeyCode.UP and m.recommendations.itemFocused = 0)
+            m.detailGrid.setFocus(true)
+            m.top.lastFocus = m.detailGrid
+            return true
+        end if
+        return false
+    end if
+
+    inGrid = m.detailGrid.isInFocusChain()
+    if key = KeyCode.OPTIONS and (inGrid or m.buttonGrp.isInFocusChain())
+        if not inGrid
+            m.buttonGrp.getChild(m.top.selectedButtonIndex).focus = false
+            enterEpisodeListFullScreen()
+        end if
+    else if key = KeyCode.DOWN and inGrid
+        columns = m.detailGrid.numColumns
+        if columns < 1 or not isValid(m.detailGrid.content) then return false
+        nextRow = (Fix(m.detailGrid.itemFocused / columns) + 1) * columns
+        if nextRow < m.detailGrid.content.getChildCount() then return false
+    else
+        return false
+    end if
+    if not m.gridExpanded then enterEpisodeListFullScreen()
+    m.recommendations.setFocus(true)
+    m.top.lastFocus = m.recommendations
+    return true
+end function

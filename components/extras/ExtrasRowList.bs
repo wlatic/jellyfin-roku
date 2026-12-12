@@ -92,7 +92,6 @@ end sub
 sub loadParts(data as object)
     m.SpecialFeaturesTask.observeField("content", "onSpecialFeaturesLoaded")
     m.LoadPeopleTask.observeField("content", "onPeopleLoaded")
-    m.LikeThisTask.observeField("content", "onLikeThisLoaded")
     m.LoadEpisodesTask.observeField("content", "onSeasonOfEpisodesLoaded")
 
     m.top.content = CreateObject("roSGNode", "ContentNode")
@@ -103,12 +102,9 @@ sub loadParts(data as object)
     m.people = data.People
     m.LoadPeopleTask.peopleList = m.people
 
-    m.LikeThisTask.itemId = m.top.parentId
-    m.LikeThisTask.control = TaskControl.RUN
-    if isStringEqual(data.type, "Series") or isStringEqual(data.type, "Movie")
-        startRelatedDownloads(data.id, invalid)
-    else if isStringEqual(data.type, "Episode") and isValidAndNotEmpty(data.SeriesId)
-        startRelatedDownloads(data.SeriesId, invalid)
+    ' Series have their own inline recommendation list below the seasons.
+    if not isStringEqual(data.type, "Series")
+        loadRecommendations(data.id, data.type, data.SeriesId)
     end if
 
     m.SpecialFeaturesTask.itemId = m.top.parentId
@@ -145,6 +141,23 @@ sub onPeopleLoaded()
             row.appendChild(person)
         end for
         addRowSize([234, 372])
+    end if
+end sub
+
+sub loadSeriesRecommendations(seriesId as string)
+    m.top.content = CreateObject("roSGNode", "ContentNode")
+    m.localRowCount = 0
+    loadRecommendations(seriesId, "Series", invalid)
+end sub
+
+sub loadRecommendations(itemId as string, kind as dynamic, seriesId as dynamic)
+    m.LikeThisTask.observeField("content", "onLikeThisLoaded")
+    m.LikeThisTask.itemId = itemId
+    m.LikeThisTask.control = TaskControl.RUN
+    if isStringEqual(kind, "Series") or isStringEqual(kind, "Movie")
+        startRelatedDownloads(itemId, invalid)
+    else if isStringEqual(kind, "Episode") and isValidAndNotEmpty(seriesId)
+        startRelatedDownloads(seriesId, invalid)
     end if
 end sub
 
